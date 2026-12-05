@@ -6,11 +6,12 @@ import { useEffect, useState } from "react";
 import { StudentShell } from "@/components/student-shell";
 import { PracticeReviewLink } from "@/components/practice-review-link";
 import { ErrorCard, LoadingCard } from "@/components/ui";
+import { ALGORITHM_FINAL_EXAM_CODE, practiceSectionHref } from "@/lib/algorithm-final-practice";
 import { readJsonResponse } from "@/lib/read-json-response";
 
 type ResultSession = {
   id: string;
-  exam: { name: string };
+  exam: { code: string; name: string };
   questionCount: number;
   answeredCount: number;
   correctCount: number;
@@ -57,6 +58,7 @@ export default function PracticeResultPage() {
   const accuracy =
     session.answeredCount > 0 ? Math.round((session.correctCount / session.answeredCount) * 100) : 0;
   const answeredAllQuestions = session.answeredCount === session.questionCount;
+  const coursePractice = session.exam.code === ALGORITHM_FINAL_EXAM_CODE;
 
   return (
     <StudentShell>
@@ -64,20 +66,20 @@ export default function PracticeResultPage() {
         <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white text-center ">
           <div className="bg-slate-50 px-6 py-10 text-slate-950">
             <h1 className="text-3xl font-black sm:text-4xl">
-              {answeredAllQuestions ? "練習おつかれさまでした！" : "ここまでの結果を保存しました"}
+              {coursePractice ? "期末テストの結果" : answeredAllQuestions ? "練習おつかれさまでした！" : "ここまでの結果を保存しました"}
             </h1>
             <p className="mt-2 font-bold text-slate-600">{session.exam.name}</p>
           </div>
 
           <div className="p-6 sm:p-10">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className={`grid gap-4 sm:grid-cols-2 ${coursePractice ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
               <ResultMetric label="回答数" value={`${session.answeredCount} / ${session.questionCount}`} />
               <ResultMetric label="正解数" value={`${session.correctCount}問`} />
               <ResultMetric label="正答率" value={`${accuracy}%`} />
-              <ResultMetric label="獲得ポイント" value={`${session.earnedPoints} pt`} highlight />
+              {!coursePractice ? <ResultMetric label="獲得ポイント" value={`${session.earnedPoints} pt`} highlight /> : null}
             </div>
 
-            {!answeredAllQuestions ? (
+            {!coursePractice && !answeredAllQuestions ? (
               <p className="mt-5 rounded-xl bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800">
                 未完了なため、ポイントを獲得できませんでした。
               </p>
@@ -100,10 +102,10 @@ export default function PracticeResultPage() {
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
               <PracticeReviewLink sessionId={sessionId} reviewNotebookCount={session.reviewNotebookCount} />
               <Link
-                href="/practice"
+                href={practiceSectionHref(session.exam.code)}
                 className="rounded-xl bg-blue-600 px-6 py-3 font-black text-white transition hover:bg-blue-700"
               >
-                もう一度練習
+                {coursePractice ? "期末テストへ戻る" : "もう一度練習"}
               </Link>
               <Link
                 href="/"

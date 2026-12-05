@@ -5,6 +5,7 @@ import { PHASE_PRODUCTION_BUILD } from "next/constants";
 const nextConfig: NextConfig = {
   devIndicators: false,
   outputFileTracingIncludes: {
+    "/api/final-exams/explanations/*": ["./private/practice/algorithm-final/*.webp"],
     "/api/ai/explanation": ["./public/kakomon/**/*.{png,webp,jpg,jpeg}"],
     "/api/practice/sessions/*/ai-explanation": ["./public/kakomon/**/*.{png,webp,jpg,jpeg}"],
   },

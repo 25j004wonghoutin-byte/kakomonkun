@@ -1,3 +1,4 @@
+import { ALGORITHM_FINAL_EXAM_CODE } from "@/lib/algorithm-final-practice";
 import { getCurrentUser } from "@/lib/auth";
 import { forbidden, notFound, unauthorized } from "@/lib/http";
 import { getQuestionPresentation } from "@/lib/official-question";
@@ -54,7 +55,8 @@ export async function GET(
   });
 
   if (!session) return notFound("Practice session not found");
-  if (session.userId !== user.id && user.role.name !== "teacher") return forbidden();
+  const coursePractice = session.exam.code === ALGORITHM_FINAL_EXAM_CODE;
+  if (session.userId !== user.id && (coursePractice || user.role.name !== "teacher")) return forbidden();
 
   const answers = new Map(session.answers.map((answer) => [answer.questionId, answer]));
   const reviewNotebookCount = user.role.name === "student" && session.userId === user.id
@@ -82,7 +84,7 @@ export async function GET(
         choiceText: choice.choiceText,
         sortOrder: choice.sortOrder,
       })),
-      answer: buildAnswer(question.choices, answers.get(question.id)),
+      answer: buildAnswer(question.choices, answers.get(question.id), coursePractice ? question.explanation : undefined),
     })),
   }, { headers: { "Cache-Control": "private, no-store, max-age=0", Vary: "Cookie" } });
 }
@@ -101,6 +103,7 @@ function buildAnswer(
         orderNo: number;
       }
     | undefined,
+  explanation?: string | null,
 ) {
   if (!answer) return null;
 
@@ -108,6 +111,7 @@ function buildAnswer(
 
   return {
     ...answer,
+    ...(explanation !== undefined ? { explanation } : {}),
     correctChoice: correctChoice
       ? {
           id: correctChoice.id,

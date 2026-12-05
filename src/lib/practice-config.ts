@@ -1,3 +1,5 @@
+import { ALGORITHM_FINAL_EXAM_CODE, ALGORITHM_FINAL_QUESTION_COUNT } from "./algorithm-final-practice";
+
 export const ALL_PRACTICE_CATEGORY_CODE = "all" as const;
 
 export const CATEGORIZED_PRACTICE_EXAM_CODE = "fe" as const;
@@ -14,9 +16,10 @@ export type PracticeCategoryCode =
   | typeof ALL_PRACTICE_CATEGORY_CODE
   | (typeof PRACTICE_CATEGORIES)[number]["code"];
 
-export type PracticeQuestionCount = (typeof PRACTICE_QUESTION_COUNTS)[number];
+type StandardPracticeQuestionCount = (typeof PRACTICE_QUESTION_COUNTS)[number];
+export type PracticeQuestionCount = StandardPracticeQuestionCount | typeof ALGORITHM_FINAL_QUESTION_COUNT;
 
-export const PRACTICE_COMPLETION_POINTS: Record<PracticeQuestionCount, number> = {
+export const PRACTICE_COMPLETION_POINTS: Record<StandardPracticeQuestionCount, number> = {
   30: 5,
   60: 15,
   100: 25,
@@ -30,13 +33,12 @@ export function isPracticeCategoryCode(value: unknown): value is PracticeCategor
 }
 
 export function isPracticeQuestionCount(value: unknown): value is PracticeQuestionCount {
-  return PRACTICE_QUESTION_COUNTS.some((count) => count === value);
+  return value === ALGORITHM_FINAL_QUESTION_COUNT || PRACTICE_QUESTION_COUNTS.some((count) => count === value);
 }
 
 export function getPracticeCompletionPoints(questionCount: number) {
-  return isPracticeQuestionCount(questionCount)
-    ? PRACTICE_COMPLETION_POINTS[questionCount]
-    : 0;
+  if (!isPracticeQuestionCount(questionCount) || questionCount === ALGORITHM_FINAL_QUESTION_COUNT) return 0;
+  return PRACTICE_COMPLETION_POINTS[questionCount];
 }
 
 export function supportsPracticeCategorySelection(examCode: string) {
@@ -44,5 +46,7 @@ export function supportsPracticeCategorySelection(examCode: string) {
 }
 
 export function getPracticeQuestionCounts(examCode: string): readonly PracticeQuestionCount[] {
-  return examCode === "it_passport" ? PRACTICE_QUESTION_COUNTS : [30, 60];
+  if (examCode === ALGORITHM_FINAL_EXAM_CODE) return [ALGORITHM_FINAL_QUESTION_COUNT];
+  if (examCode === "it_passport") return PRACTICE_QUESTION_COUNTS;
+  return examCode === "fe" ? [30, 60] : [];
 }

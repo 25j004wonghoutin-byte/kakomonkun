@@ -1,3 +1,4 @@
+import { ALGORITHM_FINAL_EXAM_CODE } from "@/lib/algorithm-final-practice";
 import { getCurrentUser } from "@/lib/auth";
 import { badRequest, forbidden, unauthorized } from "@/lib/http";
 import {
@@ -33,6 +34,7 @@ export async function GET() {
     where: {
       userId: user.id,
       status: "in_progress",
+      exam: { code: { not: ALGORITHM_FINAL_EXAM_CODE } },
     },
     orderBy: { updatedAt: "desc" },
     take: 6,
@@ -65,13 +67,16 @@ export async function POST(request: Request) {
     return badRequest("Invalid JSON body");
   }
 
-  const examCode = body.examCode?.trim();
-  const questionCount = body.questionCount ?? 30;
+  const examCode = typeof body?.examCode === "string" ? body.examCode.trim() : null;
+  const questionCount = body?.questionCount ?? 30;
 
   if (!examCode) return badRequest("examCode is required");
   if (!isPracticeQuestionCount(questionCount) || !getPracticeQuestionCounts(examCode).includes(questionCount)) {
     return badRequest("questionCount must be " + getPracticeQuestionCounts(examCode).join(", "));
   }
+
+  const isCoursePractice = examCode === ALGORITHM_FINAL_EXAM_CODE;
+  if (isCoursePractice && user.role.name !== "student") return forbidden();
 
   const exam = await prisma.exam.findUnique({ where: { code: examCode } });
   if (!exam || !exam.isActive) return badRequest("Unknown or inactive exam");
@@ -95,6 +100,7 @@ export async function POST(request: Request) {
           : { code: categoryCode }
         : undefined,
     },
+    orderBy: isCoursePractice ? { sourceKey: "asc" } : undefined,
     select: {
       id: true,
       category: {
@@ -106,16 +112,19 @@ export async function POST(request: Request) {
     },
   });
 
-  const selectedCandidates = categorySelectionEnabled
-    ? selectCandidates(candidates, categoryCode, questionCount)
-    : selectAnyCandidates(candidates, questionCount, exam.name);
+  const selectedCandidates = isCoursePractice && candidates.length >= questionCount
+    ? { questions: candidates.slice(0, questionCount) }
+    : categorySelectionEnabled
+      ? selectCandidates(candidates, categoryCode, questionCount)
+      : selectAnyCandidates(candidates, questionCount, exam.name);
   if ("shortages" in selectedCandidates) {
     return badRequest("条件に合う問題数が不足しています。", {
       shortages: selectedCandidates.shortages,
     });
   }
 
-  const selected = shuffle(selectedCandidates.questions).map((question, index) => ({
+  const orderedQuestions = isCoursePractice ? selectedCandidates.questions : shuffle(selectedCandidates.questions);
+  const selected = orderedQuestions.map((question, index) => ({
     questionId: question.id,
     orderNo: index + 1,
   }));

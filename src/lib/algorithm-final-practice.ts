@@ -1,0 +1,13 @@
+export const ALGORITHM_FINAL_EXAM_CODE = "algorithm_ii_final";
+export const ALGORITHM_FINAL_TITLE = "アルゴリズムⅡ 期末試験対策";
+export const ALGORITHM_FINAL_QUESTION_COUNT = 21;
+export const ALGORITHM_FINAL_ASSET_PATH = "/practice/algorithm-final/";
+
+export function getCourseExplanationFilename(sourceKey: string): string | null {
+  const match = /^algorithm-ii-final-(s1-q0[1-3]|s2-q(?:0[1-9]|1[0-6]))$/.exec(sourceKey);
+  return match ? match[1] + ".webp" : null;
+}
+
+export function practiceSectionHref(examCode: string) {
+  return examCode === ALGORITHM_FINAL_EXAM_CODE ? "/final-exams" : "/practice";
+}

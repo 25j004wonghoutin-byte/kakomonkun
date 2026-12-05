@@ -1,3 +1,5 @@
+import { ALGORITHM_FINAL_ASSET_PATH } from "./algorithm-final-practice";
+
 export const IPA_QUESTION_SOURCE_URL =
   "https://www3.jitec.ipa.go.jp/JitesCbt/html/openinfo/questions.html";
 
@@ -9,7 +11,7 @@ type QuestionSourceFields = {
 };
 
 export type QuestionPresentation = {
-  displayMode: "standard" | "official_scan";
+  displayMode: "standard" | "official_scan" | "course_scan";
   source: {
     label: string;
     url: string;
@@ -19,6 +21,10 @@ export type QuestionPresentation = {
 export function getQuestionPresentation(
   question: QuestionSourceFields,
 ): QuestionPresentation {
+  if (question.imagePath?.startsWith(ALGORITHM_FINAL_ASSET_PATH)) {
+    return { displayMode: "course_scan", source: null };
+  }
+
   const isOfficialIpaQuestion =
     question.imagePath?.startsWith("/kakomon/img/ipa/") === true &&
     question.sourceSeason === "公開問題" &&

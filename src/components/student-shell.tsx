@@ -37,6 +37,7 @@ const navigation: NavigationItem[] = [
   { label: "過去問練習", href: "/practice", icon: "book" },
   { label: "復習ノート", href: "/review-notebook", icon: "book" },
   { label: "模擬試験", href: "/mock-exam", icon: "clipboard" },
+  { label: "期末テスト", href: "/final-exams", icon: "clipboard" },
   { label: "ランキング", href: "/ranking", icon: "crown" },
   { label: "称号ショップ", href: "/titles", icon: "medal" },
   { label: "掲示板", href: "/board", icon: "message" },

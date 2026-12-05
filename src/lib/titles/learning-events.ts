@@ -1,4 +1,5 @@
 import type { Prisma } from "../../../prisma/generated/client";
+import { ALGORITHM_FINAL_EXAM_CODE } from "../algorithm-final-practice";
 import { getPracticeCompletionPoints } from "../practice-config";
 import { getTokyoDate } from "../tokyo-date";
 import { lockTitleOwner } from "./unlocks";
@@ -21,7 +22,7 @@ export async function recordTitleAnswer(tx: Prisma.TransactionClient, userId: st
 async function lockPracticeSession(tx: Prisma.TransactionClient, user: LearningUser, sessionId: string) {
   await lockTitleOwner(tx, user.id);
   await tx.$queryRaw`SELECT id FROM public.practice_sessions WHERE id = ${sessionId}::uuid FOR UPDATE`;
-  const session = await tx.practiceSession.findUnique({ where: { id: sessionId } });
+  const session = await tx.practiceSession.findUnique({ where: { id: sessionId }, include: { exam: { select: { code: true } } } });
   if (!session) throw new LearningEventError(404, "Practice session not found");
   if (session.userId !== user.id) throw new LearningEventError(403, "Forbidden");
   return session;
@@ -66,9 +67,10 @@ export async function finishPracticeSession(tx: Prisma.TransactionClient, user: 
   const transactionDate = new Date(`${getTokyoDate(now)}T00:00:00.000Z`);
   const answeredAllQuestions = session.questionCount > 0 && session.answeredCount === session.questionCount;
   const configured = getPracticeCompletionPoints(session.questionCount);
-  const rewardedToday = user.isStudent ? await tx.pointTransaction.count({ where: { userId: user.id, reason: "practice_complete", transactionDate } }) : 0;
-  const completionPoints = user.isStudent && answeredAllQuestions && configured > 0 && rewardedToday < 2 ? configured : 0;
-  const correctBonusPoints = user.isStudent && answeredAllQuestions ? Math.floor(session.correctCount / 10) : 0;
+  const earnsPracticePoints = user.isStudent && session.exam?.code !== ALGORITHM_FINAL_EXAM_CODE;
+  const rewardedToday = earnsPracticePoints && configured > 0 ? await tx.pointTransaction.count({ where: { userId: user.id, reason: "practice_complete", transactionDate } }) : 0;
+  const completionPoints = earnsPracticePoints && answeredAllQuestions && configured > 0 && rewardedToday < 2 ? configured : 0;
+  const correctBonusPoints = earnsPracticePoints && answeredAllQuestions ? Math.floor(session.correctCount / 10) : 0;
   const earnedPoints = completionPoints + correctBonusPoints;
   // 同じミリ秒・ロック待ちで時刻が逆転しても、確定した終了順を維持する。
   const previous = await tx.practiceSession.findFirst({ where: { userId: user.id, status: "completed" }, orderBy: { completedAt: "desc" }, select: { completedAt: true } });
@@ -76,7 +78,7 @@ export async function finishPracticeSession(tx: Prisma.TransactionClient, user: 
   const result = await tx.practiceSession.update({ where: { id: sessionId }, data: { status: "completed", completedAt, earnedPoints } });
   if (completionPoints > 0) await tx.pointTransaction.create({ data: { userId: user.id, points: completionPoints, reason: "practice_complete", sourceType: "practice", sourceId: sessionId, transactionDate, description: "過去問練習完了" } });
   if (correctBonusPoints > 0) await tx.pointTransaction.create({ data: { userId: user.id, points: correctBonusPoints, reason: "practice_correct_bonus", sourceType: "practice", sourceId: sessionId, transactionDate, description: "過去問練習10問正解ボーナス" } });
-  if (user.isStudent) {
+  if (earnsPracticePoints) {
     await tx.studentProfile.upsert({
       where: { userId: user.id },
       create: { userId: user.id, totalPoints: earnedPoints, totalPracticeCount: 1, totalCorrectCount: session.correctCount, totalAnswerCount: session.answeredCount },

@@ -1,5 +1,7 @@
 "use client";
 
+import { CourseExplanation } from "@/components/course-explanation";
+import { ALGORITHM_FINAL_EXAM_CODE, practiceSectionHref } from "@/lib/algorithm-final-practice";
 import { QuestionImage } from "@/components/question-image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -41,7 +43,7 @@ type PracticeQuestion = {
     code: string;
     name: string;
   };
-  displayMode: "standard" | "official_scan";
+  displayMode: "standard" | "official_scan" | "course_scan";
   source: {
     label: string;
     url: string;
@@ -208,13 +210,12 @@ export default function PracticeSessionPage() {
   }
 
   async function finishPractice() {
-    if (
-      session &&
-      session.answeredCount < session.questionCount &&
-      !window.confirm(
-        `未回答の問題が${session.questionCount - session.answeredCount}問あります。ここで終了すると、練習完了の${getPracticeCompletionPoints(session.questionCount)}ptは獲得できません。結果を保存して終了しますか？`,
-      )
-    ) {
+    if (!session || submitting || answerInFlight.current) return;
+    const remaining = session.questionCount - session.answeredCount;
+    const completionWarning = session.exam.code === ALGORITHM_FINAL_EXAM_CODE
+      ? ""
+      : `ここで終了すると、練習完了の${getPracticeCompletionPoints(session.questionCount)}ptは獲得できません。`;
+    if (remaining > 0 && !window.confirm(`未回答の問題が${remaining}問あります。${completionWarning}結果を保存して終了しますか？`)) {
       return;
     }
 
@@ -224,7 +225,7 @@ export default function PracticeSessionPage() {
       const response = await fetch(`/api/practice/sessions/${sessionId}/finish`, { method: "POST" });
       const data = await readJsonResponse<{ error?: string }>(response);
       if (!response.ok) throw new Error(data?.error ?? "練習を終了できませんでした。");
-      router.push(`/practice/${sessionId}/result`);
+      router.push(`${practiceSectionHref(session.exam.code)}/${sessionId}/result`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "練習を終了できませんでした。");
       setSubmitting(false);
@@ -263,14 +264,16 @@ export default function PracticeSessionPage() {
   const aiLoading = aiLoadingQuestionId === question.id;
   const answeredAllQuestions = session.answeredCount === session.questionCount;
   const nextUnansweredIndex = findNextUnansweredIndex(session.questions, currentIndex);
+  const coursePractice = session.exam.code === ALGORITHM_FINAL_EXAM_CODE;
   const officialScan = question.displayMode === "official_scan" && Boolean(question.imagePath);
+  const scanChoiceGroup = officialScan || question.displayMode === "course_scan";
 
   return (
     <StudentShell>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 ref={questionHeading} tabIndex={-1} className="scroll-mt-24 text-2xl font-black text-slate-950 focus:outline-none sm:text-3xl lg:scroll-mt-6">
-            {session.exam.name} 過去問練習
+            {coursePractice ? session.exam.name : `${session.exam.name} 過去問練習`}
           </h1>
         </div>
         <div className="rounded-full bg-white px-4 py-2 text-sm font-black text-slate-700  ring-1 ring-slate-200">
@@ -296,7 +299,7 @@ export default function PracticeSessionPage() {
 
         {question.imagePath ? (
           <div className="mt-5 bg-white">
-            <QuestionImage src={question.imagePath} alt={officialScan ? question.text : "問題の図"} />
+            <QuestionImage src={question.imagePath} alt={coursePractice ? question.text + "の問題文・解答群" : officialScan ? question.text : "問題の図"} />
           </div>
         ) : null}
 
@@ -314,9 +317,11 @@ export default function PracticeSessionPage() {
           </p>
         ) : null}
 
+        {coursePractice ? <p className="mt-2 text-right text-xs text-slate-500">出典：提供資料「第5章 サンプル問題」</p> : null}
+
         <div
           className={
-            officialScan
+            scanChoiceGroup
               ? "mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4"
               : "mt-7 grid gap-3"
           }
@@ -341,9 +346,9 @@ export default function PracticeSessionPage() {
                       : chosen
                         ? "border-blue-500 bg-blue-50 text-blue-950 ring-2 ring-blue-100"
                         : "border-slate-200 hover:border-blue-300 hover:bg-blue-50/50"
-                } ${officialScan ? "justify-center px-12 text-center sm:px-14" : "px-4 pr-16 text-left sm:pl-5"}`}
+                } ${scanChoiceGroup ? "justify-center px-12 text-center sm:px-14" : "px-4 pr-16 text-left sm:pl-5"}`}
               >
-                {officialScan ? (
+                {scanChoiceGroup ? (
                   <span className="text-base font-black">{choice.choiceLabel}</span>
                 ) : (
                   <>
@@ -385,13 +390,15 @@ export default function PracticeSessionPage() {
                 正解は {displayedResult.correctChoice.choiceLabel} です。
               </p>
             ) : null}
-            {displayedResult.explanation ? (
+            {!coursePractice && displayedResult.explanation ? (
               <p className="mt-2 text-sm leading-6 text-slate-700">{displayedResult.explanation}</p>
             ) : null}
           </div>
         ) : null}
 
-        {displayedResult ? (
+        {coursePractice && displayedResult ? <CourseExplanation key={question.id} questionId={question.id} explanation={displayedResult.explanation ?? null} /> : null}
+
+        {displayedResult && !coursePractice ? (
           <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
@@ -426,7 +433,7 @@ export default function PracticeSessionPage() {
         <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-2 sm:flex-row">
             <Link
-              href="/practice"
+              href={practiceSectionHref(session.exam.code)}
               aria-disabled={submitting}
               onNavigate={(event) => { if (submitting || answerInFlight.current) event.preventDefault(); }}
               className="rounded-xl border border-slate-300 px-5 py-3 text-center text-sm font-black text-slate-700 transition hover:bg-slate-100 aria-disabled:cursor-wait aria-disabled:opacity-50"

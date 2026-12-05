@@ -31,7 +31,8 @@ export async function updateSession(request: NextRequest) {
   const isDevAuthenticated =
     isDevTestAuthEnabled() && Boolean(request.cookies.get(DEV_AUTH_COOKIE)?.value);
   const pathname = request.nextUrl.pathname;
-  const isProtectedPage = pathname === "/" || pathname.startsWith("/practice");
+  const isProtectedPage = pathname === "/" || pathname.startsWith("/practice") ||
+    pathname === "/final-exams" || pathname.startsWith("/final-exams/");
 
   if (!isAuthenticated && !isDevAuthenticated && isProtectedPage) {
     const loginUrl = request.nextUrl.clone();

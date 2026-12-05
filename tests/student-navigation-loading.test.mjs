@@ -29,6 +29,8 @@ test("normal student shell preserves identity, main content and idle links", () 
   assert.match(html.match(/<a[^>]*href="\/practice"[^>]*>/)?.[0] ?? "", /aria-current="page"/);
   const helpLink = html.match(/<a[^>]*href="\/help"[^>]*>.*?<\/a>/)?.[0] ?? "";
   assert.match(helpLink, /ヘルプ/);
-  assert.equal((html.match(/data-navigation-pending="false"/g) ?? []).length, 10);
+  const finalsLink = html.match(/<a[^>]*href="\/final-exams"[^>]*>.*?<\/a>/)?.[0] ?? "";
+  assert.match(finalsLink, /期末テスト/);
+  assert.equal((html.match(/data-navigation-pending="false"/g) ?? []).length, 11);
   assert.doesNotMatch(html, /へ移動中/);
 });

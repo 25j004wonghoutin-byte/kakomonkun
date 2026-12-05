@@ -1,3 +1,4 @@
+import { ALGORITHM_FINAL_EXAM_CODE } from "./algorithm-final-practice";
 import { Prisma } from "../../prisma/generated/client";
 import { getQuestionPresentation } from "@/lib/official-question";
 import { prisma } from "@/lib/prisma";
@@ -5,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 const availableQuestionWhere = {
   status: "published",
   deletedAt: null,
+  exam: { code: { not: ALGORITHM_FINAL_EXAM_CODE } },
 } satisfies Prisma.QuestionWhereInput;
 
 export const quizQuestionSelect = {
