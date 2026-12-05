@@ -6,7 +6,7 @@ async function store(fetcher) {
   assert.ok(existsSync(url), "identity memory must belong to the root provider");
   return (await import(url.href)).createStudentIdentityStore(fetcher);
 }
-const identity = { id: "student-1", displayName: "学生一", avatarUrl: null, titleName: "はじめの一歩" };
+const identity = { id: "student-1", displayName: "学生一", avatarUrl: null, titleName: "はじめの一歩", canAccessAlgorithmFinal: true };
 test("identity survives subscriber changes and deduplicates requests", async () => {
   let calls = 0, resolve;
   const memory = await store(() => { calls++; return new Promise(r => { resolve = r; }); });
@@ -78,4 +78,15 @@ test("a partial successful response does not trigger an automatic retry loop", a
   });
   await memory.load(); await Promise.resolve();
   assert.equal(calls, 1);
+});
+
+test("a known title still loads the final-exam permission when a server prop omitted it", async () => {
+  const memory = await store(async () => ({ ...identity, canAccessAlgorithmFinal: true }));
+  memory.seed({ id: identity.id, displayName: identity.displayName, avatarUrl: null, titleName: identity.titleName });
+  await memory.load();
+  assert.equal(memory.getSnapshot().canAccessAlgorithmFinal, true);
+  memory.remember({ id: identity.id, displayName: "変更後", avatarUrl: null });
+  assert.equal(memory.getSnapshot().canAccessAlgorithmFinal, true);
+  memory.seed({ id: "student-2", displayName: "学生二", avatarUrl: null });
+  assert.equal(memory.getSnapshot().canAccessAlgorithmFinal, undefined);
 });

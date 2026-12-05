@@ -300,7 +300,7 @@ export default function PracticeSessionPage() {
 
         {question.imagePath ? (
           <div className="mt-5 bg-white">
-            <QuestionImage src={question.imagePath} alt={coursePractice ? question.text + "の問題文・解答群" : officialScan ? question.text : "問題の図"} />
+            <QuestionImage src={question.imagePath} unoptimized={coursePractice} alt={coursePractice ? question.text + "の問題文・解答群" : officialScan ? question.text : "問題の図"} />
           </div>
         ) : null}
 

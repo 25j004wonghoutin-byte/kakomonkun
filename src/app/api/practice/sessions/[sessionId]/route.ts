@@ -1,4 +1,4 @@
-import { ALGORITHM_FINAL_EXAM_CODE, isFinalExamSessionRequest } from "@/lib/algorithm-final-practice";
+import { ALGORITHM_FINAL_ACCESS_MESSAGE, ALGORITHM_FINAL_EXAM_CODE, canAccessAlgorithmFinal, isFinalExamSessionRequest } from "@/lib/algorithm-final-practice";
 import { getCurrentUser } from "@/lib/auth";
 import { forbidden, notFound, unauthorized } from "@/lib/http";
 import { getQuestionPresentation } from "@/lib/official-question";
@@ -11,6 +11,8 @@ export async function GET(
 ) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
+  const finalExam = isFinalExamSessionRequest(request);
+  if (finalExam && !canAccessAlgorithmFinal(user)) return forbidden(ALGORITHM_FINAL_ACCESS_MESSAGE);
 
   const { sessionId } = await context.params;
   const session = await prisma.practiceSession.findUnique({
@@ -56,7 +58,7 @@ export async function GET(
 
   if (!session) return notFound("Practice session not found");
   const coursePractice = session.exam.code === ALGORITHM_FINAL_EXAM_CODE;
-  if (coursePractice !== isFinalExamSessionRequest(request)) return notFound("Practice session not found");
+  if (coursePractice !== finalExam) return notFound("Practice session not found");
   if (session.userId !== user.id && (coursePractice || user.role.name !== "teacher")) return forbidden();
 
   const answers = new Map(session.answers.map((answer) => [answer.questionId, answer]));

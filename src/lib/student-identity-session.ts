@@ -24,7 +24,13 @@ export function createStudentIdentitySession(fetcher: typeof fetch = fetch) {
     if (!response.ok) throw new Error("Identity unavailable");
     const data = await response.json();
     if (typeof data.id !== "string" || typeof data.displayName !== "string") throw new Error("Invalid identity");
-    return { id: data.id, displayName: data.displayName, avatarUrl: data.profile?.avatarUrl ?? null, titleName: data.profile?.currentTitleName ?? null };
+    return {
+      id: data.id,
+      displayName: data.displayName,
+      avatarUrl: data.profile?.avatarUrl ?? null,
+      titleName: data.profile?.currentTitleName ?? null,
+      canAccessAlgorithmFinal: data.canAccessAlgorithmFinal === true,
+    };
   });
   return { store, requestMe };
 }

@@ -9,15 +9,29 @@ export function createStudentIdentityStore(fetchIdentity: () => Promise<StudentI
   const notify = () => listeners.forEach(listener => listener());
   const remember = (next: StudentIdentity) => {
     if (signedOut) return;
-    const merged = { ...next, ...(next.titleName === undefined && value?.id === next.id ? { titleName: value.titleName } : {}) };
-    if (value?.id === merged.id && value.displayName === merged.displayName && value.avatarUrl === merged.avatarUrl && value.titleName === merged.titleName) return;
+    const previous = value?.id === next.id ? value : null;
+    const merged = {
+      ...next,
+      ...(next.titleName === undefined && previous ? { titleName: previous.titleName } : {}),
+      ...(next.canAccessAlgorithmFinal === undefined && previous?.canAccessAlgorithmFinal !== undefined
+        ? { canAccessAlgorithmFinal: previous.canAccessAlgorithmFinal } : {}),
+    };
+    if (previous && previous.displayName === merged.displayName && previous.avatarUrl === merged.avatarUrl &&
+      previous.titleName === merged.titleName && previous.canAccessAlgorithmFinal === merged.canAccessAlgorithmFinal) return;
     revision++;
     value = merged;
     notify();
   };
   const seed = (next: StudentIdentity) => {
     if (!value || value.id !== next.id) remember(next);
-    else if (value.titleName === undefined && next.titleName !== undefined) remember({ ...value, titleName: next.titleName });
+    else if ((value.titleName === undefined && next.titleName !== undefined) ||
+      (value.canAccessAlgorithmFinal === undefined && next.canAccessAlgorithmFinal !== undefined)) {
+      remember({
+        ...value,
+        titleName: value.titleName === undefined ? next.titleName : value.titleName,
+        canAccessAlgorithmFinal: value.canAccessAlgorithmFinal ?? next.canAccessAlgorithmFinal,
+      });
+    }
   };
   const clear = () => {
     signedOut = true;
@@ -28,7 +42,7 @@ export function createStudentIdentityStore(fetchIdentity: () => Promise<StudentI
   const load = (force = false): Promise<StudentIdentity | null> => {
     if (signedOut) return Promise.resolve(null);
     if (pending) return pending;
-    if (!force && value && value.titleName !== undefined) return Promise.resolve(value);
+    if (!force && value && value.titleName !== undefined && value.canAccessAlgorithmFinal !== undefined) return Promise.resolve(value);
     const startedRevision = revision;
     let request: Promise<StudentIdentity | null>;
     try { request = fetchIdentity(); } catch { return Promise.resolve(value); }
@@ -45,7 +59,7 @@ export function createStudentIdentityStore(fetchIdentity: () => Promise<StudentI
       return value;
     }).finally(() => {
       pending = null;
-      if (superseded && value && value.titleName === undefined && !signedOut) void load();
+      if (superseded && value && !signedOut && (value.titleName === undefined || value.canAccessAlgorithmFinal === undefined)) void load();
     });
     return pending;
   };

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createMeHandler, getOwnedTitleCount } from "../src/lib/me.ts";
 
 const profile = { totalPoints: 12, avatarUrl: null, totalPracticeCount: 2, totalCorrectCount: 5, totalAnswerCount: 8 };
-const student = { id: "student-1", displayName: "あおい", role: { name: "student" }, studentProfile: { ...profile, internalField: "not-public" } };
+const student = { id: "student-1", email: "25student@example.com", displayName: "あおい", role: { name: "student" }, studentProfile: { ...profile, internalField: "not-public" } };
 
 test("counts only active ownership for the current user", async () => {
   let where;
@@ -14,7 +14,7 @@ test("counts only active ownership for the current user", async () => {
 
 test("me preserves fields and adds owned count", async () => {
   const response = await createMeHandler({ getUser: async () => student, countOwnedTitles: async (id) => { assert.equal(id, student.id); return 4; } })();
-  assert.deepEqual(await response.json(), { id: student.id, displayName: "あおい", role: "student", profile: { ...profile, ownedTitleCount: 4 } });
+  assert.deepEqual(await response.json(), { id: student.id, displayName: "あおい", role: "student", canAccessAlgorithmFinal: true, profile: { ...profile, ownedTitleCount: 4 } });
   assert.equal(response.headers.get("cache-control"), "private, no-store, max-age=0");
   assert.equal(response.headers.get("vary"), "Cookie");
 });
@@ -25,7 +25,7 @@ test("anonymous and teacher do not count titles", async () => {
   const anonymous = await createMeHandler({ getUser: async () => null, countOwnedTitles })();
   assert.equal(anonymous.status, 401);
   const teacher = await createMeHandler({ getUser: async () => ({ ...student, displayName: "変更できない名前", role: { name: "teacher" } }), countOwnedTitles })();
-  assert.deepEqual(await teacher.json(), { id: student.id, displayName: "管理者", role: "teacher", profile: null });
+  assert.deepEqual(await teacher.json(), { id: student.id, displayName: "管理者", role: "teacher", canAccessAlgorithmFinal: false, profile: null });
   assert.equal(calls, 0);
 });
 
@@ -37,7 +37,7 @@ test("missing student profile stays null without qualification writes", async ()
 test("server identity exposes only the signed-in student's header fields", async () => {
   const identity = await import("../src/lib/me.ts");
   assert.equal(typeof identity.getStudentIdentity, "function");
-  assert.deepEqual(identity.getStudentIdentity(student), { id: student.id, displayName: "あおい", avatarUrl: null });
-  assert.deepEqual(identity.getStudentIdentity({ ...student, studentProfile: null }), { id: student.id, displayName: "あおい", avatarUrl: null });
-  assert.deepEqual(identity.getStudentIdentity({ ...student, role: { name: "teacher" } }), { id: student.id, displayName: "管理者", avatarUrl: null });
+  assert.deepEqual(identity.getStudentIdentity(student), { id: student.id, displayName: "あおい", avatarUrl: null, canAccessAlgorithmFinal: true });
+  assert.deepEqual(identity.getStudentIdentity({ ...student, studentProfile: null }), { id: student.id, displayName: "あおい", avatarUrl: null, canAccessAlgorithmFinal: true });
+  assert.deepEqual(identity.getStudentIdentity({ ...student, role: { name: "teacher" } }), { id: student.id, displayName: "管理者", avatarUrl: null, canAccessAlgorithmFinal: false });
 });

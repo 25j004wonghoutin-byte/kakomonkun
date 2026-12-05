@@ -1,4 +1,4 @@
-import { ALGORITHM_FINAL_EXAM_CODE, isFinalExamSessionRequest } from "@/lib/algorithm-final-practice";
+import { ALGORITHM_FINAL_ACCESS_MESSAGE, ALGORITHM_FINAL_EXAM_CODE, canAccessAlgorithmFinal, isFinalExamSessionRequest } from "@/lib/algorithm-final-practice";
 import { getCurrentUser } from "@/lib/auth";
 import { badRequest, forbidden, unauthorized } from "@/lib/http";
 import {
@@ -59,6 +59,8 @@ export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!["student", "teacher"].includes(user.role.name)) return forbidden();
+  const finalExam = isFinalExamSessionRequest(request);
+  if (finalExam && !canAccessAlgorithmFinal(user)) return forbidden(ALGORITHM_FINAL_ACCESS_MESSAGE);
 
   let body: CreateSessionBody;
   try {
@@ -76,8 +78,7 @@ export async function POST(request: Request) {
   }
 
   const isCoursePractice = examCode === ALGORITHM_FINAL_EXAM_CODE;
-  if (isCoursePractice !== isFinalExamSessionRequest(request)) return badRequest("試験の種類が正しくありません。");
-  if (isCoursePractice && user.role.name !== "student") return forbidden();
+  if (isCoursePractice !== finalExam) return badRequest("試験の種類が正しくありません。");
 
   const exam = await prisma.exam.findUnique({ where: { code: examCode } });
   if (!exam || !exam.isActive) return badRequest("Unknown or inactive exam");

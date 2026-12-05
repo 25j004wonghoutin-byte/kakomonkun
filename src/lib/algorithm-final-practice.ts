@@ -4,6 +4,12 @@ export const ALGORITHM_FINAL_QUESTION_COUNT = 21;
 export const ALGORITHM_FINAL_ASSET_PATH = "/practice/algorithm-final/";
 export const FINAL_EXAM_SESSIONS_API = "/api/final-exams/sessions";
 
+export const ALGORITHM_FINAL_ACCESS_MESSAGE = "この期末テストを閲覧できるアカウントでログインしてください。";
+
+export function canAccessAlgorithmFinal(user: { email: string; role: { name: string } } | null) {
+  return user?.role.name === "student" && /^(22|25)/.test(user.email);
+}
+
 export function isFinalExamSessionRequest(request: Request) {
   const { pathname } = new URL(request.url);
   return pathname === FINAL_EXAM_SESSIONS_API || pathname.startsWith(`${FINAL_EXAM_SESSIONS_API}/`);

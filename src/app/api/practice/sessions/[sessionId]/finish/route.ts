@@ -1,6 +1,6 @@
-import { isFinalExamSessionRequest } from "@/lib/algorithm-final-practice";
+import { ALGORITHM_FINAL_ACCESS_MESSAGE, canAccessAlgorithmFinal, isFinalExamSessionRequest } from "@/lib/algorithm-final-practice";
 import { getCurrentUser } from "@/lib/auth";
-import { unauthorized } from "@/lib/http";
+import { forbidden, unauthorized } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { finishPracticeSession, LearningEventError } from "@/lib/titles/learning-events";
 
@@ -10,11 +10,13 @@ export async function POST(
 ) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
+  const finalExam = isFinalExamSessionRequest(request);
+  if (finalExam && !canAccessAlgorithmFinal(user)) return forbidden(ALGORITHM_FINAL_ACCESS_MESSAGE);
 
   const { sessionId } = await context.params;
   try {
     const result = await prisma.$transaction((tx) => finishPracticeSession(
-      tx, { id: user.id, isStudent: user.role.name === "student" }, sessionId, new Date(), isFinalExamSessionRequest(request),
+      tx, { id: user.id, isStudent: user.role.name === "student" }, sessionId, new Date(), finalExam,
     ), { timeout: 30_000 });
     return Response.json(result);
   } catch (cause) {

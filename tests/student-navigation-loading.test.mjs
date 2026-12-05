@@ -22,7 +22,7 @@ test("student loading frame identifies the destination without presenting person
 
 test("normal student shell preserves identity, main content and idle links", () => {
   const html = renderAt("/practice", createElement(StudentShell, {
-    userName: "確認用の学生", avatarUrl: null,
+    identity: { id: "student-25", displayName: "確認用の学生", avatarUrl: null, canAccessAlgorithmFinal: true },
   }, createElement("p", null, "学習内容")));
   assert.match(html, /確認用の学生/);
   assert.match(html, /<p>学習内容<\/p>/);
@@ -33,4 +33,11 @@ test("normal student shell preserves identity, main content and idle links", () 
   assert.match(finalsLink, /期末テスト/);
   assert.equal((html.match(/data-navigation-pending="false"/g) ?? []).length, 11);
   assert.doesNotMatch(html, /へ移動中/);
+});
+test("a student outside the final-exam cohort has no final-exam link", () => {
+  const html = renderAt("/practice", createElement(StudentShell, {
+    identity: { id: "student-23", displayName: "確認用の学生", avatarUrl: null, canAccessAlgorithmFinal: false },
+  }));
+  assert.doesNotMatch(html, /href="\/final-exams"/);
+  assert.match(html, /href="\/practice"/);
 });

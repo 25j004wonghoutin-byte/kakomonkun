@@ -1,22 +1,19 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { StudentShell } from "@/components/student-shell";
 import {
   ALGORITHM_FINAL_EXAM_CODE,
   ALGORITHM_FINAL_QUESTION_COUNT,
   ALGORITHM_FINAL_TITLE,
 } from "@/lib/algorithm-final-practice";
-import { getCurrentUser } from "@/lib/auth";
 import { getStudentIdentity } from "@/lib/me";
 import { prisma } from "@/lib/prisma";
+import { requireAlgorithmFinalStudent } from "./access";
 import { StartFinalExam } from "./start-final-exam";
 
 export const metadata = { title: "期末テスト" };
 
 export default async function FinalExamsPage() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login?next=%2Ffinal-exams");
-  if (user.role.name !== "student") redirect("/teacher");
+  const user = await requireAlgorithmFinalStudent("/final-exams");
 
   const [exam, activeSessions] = await Promise.all([
     prisma.exam.findUnique({

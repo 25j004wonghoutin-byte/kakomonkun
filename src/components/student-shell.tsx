@@ -105,6 +105,7 @@ export function StudentShell({
   const resolvedUserName = signedOut ? null : compatibleRemembered?.displayName ?? (identityProvided ? identity?.displayName ?? null : userName ?? null);
   const resolvedAvatarUrl = signedOut ? null : compatibleRemembered ? compatibleRemembered.avatarUrl : (identityProvided ? identity?.avatarUrl ?? null : avatarUrl ?? null);
   const resolvedTitleName = signedOut ? null : compatibleRemembered?.titleName !== undefined ? compatibleRemembered.titleName : identity?.titleName !== undefined ? identity.titleName : titleName;
+  const showFinalExam = !signedOut && (compatibleRemembered?.canAccessAlgorithmFinal ?? identity?.canAccessAlgorithmFinal) === true;
   const userLoading = !resolvedUserName;
   const notificationOwnerId = signedOut ? null : rememberedIdentity?.id ?? identity?.id ?? userId ?? null;
 
@@ -137,7 +138,7 @@ export function StudentShell({
             </Link>
 
             <nav aria-label="メインナビゲーション" className="app-nav">
-              {navigation.map((item) => {
+              {navigation.filter((item) => item.href !== "/final-exams" || showFinalExam).map((item) => {
                 const active =
                   item.href === "/"
                     ? pathname === "/"
