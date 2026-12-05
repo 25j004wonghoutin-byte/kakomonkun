@@ -1,10 +1,10 @@
 "use client";
 
 import { CourseExplanation } from "@/components/course-explanation";
-import { ALGORITHM_FINAL_EXAM_CODE, practiceSectionHref } from "@/lib/algorithm-final-practice";
+import { ALGORITHM_FINAL_EXAM_CODE, FINAL_EXAM_SESSIONS_API, practiceSectionHref } from "@/lib/algorithm-final-practice";
 import { QuestionImage } from "@/components/question-image";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AiExplanationMarkdown } from "@/components/ai-explanation-markdown";
 import { QuestionChoiceContent } from "@/components/question-choice-content";
@@ -70,6 +70,7 @@ type AiExplanationResult = {
 
 export default function PracticeSessionPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
+  const sessionApi = usePathname()?.startsWith("/final-exams/") ? FINAL_EXAM_SESSIONS_API : "/api/practice/sessions";
   const router = useRouter();
   const [session, setSession] = useState<Session | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -86,7 +87,7 @@ export default function PracticeSessionPage() {
   const answerInFlight = useRef(false);
 
   useEffect(() => {
-    fetch(`/api/practice/sessions/${sessionId}`)
+    fetch(`${sessionApi}/${sessionId}`)
       .then(async (response) => {
         const data = await readJsonResponse<Session & { error?: string }>(response);
         if (!response.ok) throw new Error(data?.error ?? "練習を読み込めませんでした。");
@@ -102,7 +103,7 @@ export default function PracticeSessionPage() {
       })
       .catch((cause) => setError(cause instanceof Error ? cause.message : "読み込みに失敗しました。"))
       .finally(() => setLoading(false));
-  }, [sessionId]);
+  }, [sessionApi, sessionId]);
 
   useEffect(() => {
     if (!questionNavigationPending.current) return;
@@ -125,7 +126,7 @@ export default function PracticeSessionPage() {
 
     try {
       const data = await trackPracticeSave(async () => {
-        const response = await fetch(`/api/practice/sessions/${sessionId}/answer`, {
+        const response = await fetch(`${sessionApi}/${sessionId}/answer`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -222,7 +223,7 @@ export default function PracticeSessionPage() {
     setSubmitting(true);
     setError("");
     try {
-      const response = await fetch(`/api/practice/sessions/${sessionId}/finish`, { method: "POST" });
+      const response = await fetch(`${sessionApi}/${sessionId}/finish`, { method: "POST" });
       const data = await readJsonResponse<{ error?: string }>(response);
       if (!response.ok) throw new Error(data?.error ?? "練習を終了できませんでした。");
       router.push(`${practiceSectionHref(session.exam.code)}/${sessionId}/result`);

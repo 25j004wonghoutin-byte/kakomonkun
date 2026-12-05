@@ -19,11 +19,13 @@ export async function recordTitleAnswer(tx: Prisma.TransactionClient, userId: st
   await recordTitleActivity(tx, userId, { now, hasAnswered: true });
 }
 
-async function lockPracticeSession(tx: Prisma.TransactionClient, user: LearningUser, sessionId: string) {
+async function lockPracticeSession(tx: Prisma.TransactionClient, user: LearningUser, sessionId: string, finalExam: boolean) {
   await lockTitleOwner(tx, user.id);
   await tx.$queryRaw`SELECT id FROM public.practice_sessions WHERE id = ${sessionId}::uuid FOR UPDATE`;
   const session = await tx.practiceSession.findUnique({ where: { id: sessionId }, include: { exam: { select: { code: true } } } });
-  if (!session) throw new LearningEventError(404, "Practice session not found");
+  if (!session || (session.exam?.code === ALGORITHM_FINAL_EXAM_CODE) !== finalExam) {
+    throw new LearningEventError(404, "Practice session not found");
+  }
   if (session.userId !== user.id) throw new LearningEventError(403, "Forbidden");
   return session;
 }
@@ -34,8 +36,9 @@ export async function savePracticeAnswer(
   sessionId: string,
   value: { questionId: string; selectedChoiceId: string },
   now: Date,
+  finalExam = false,
 ) {
-  const session = await lockPracticeSession(tx, user, sessionId);
+  const session = await lockPracticeSession(tx, user, sessionId, finalExam);
   if (session.status !== "in_progress") throw new LearningEventError(409, "Practice session is not active");
   const key = { sessionId, questionId: value.questionId };
   const sessionQuestion = await tx.practiceSessionQuestion.findUnique({ where: { sessionId_questionId: key } });
@@ -53,13 +56,13 @@ export async function savePracticeAnswer(
   if (!correct) throw new LearningEventError(404, "Correct choice is not configured");
   await tx.practiceAnswer.create({ data: { ...key, selectedChoiceId: choice.id, isCorrect: choice.isCorrect, orderNo: sessionQuestion.orderNo, answeredAt: now } });
   await tx.practiceSession.update({ where: { id: sessionId }, data: { answeredCount: { increment: 1 }, correctCount: choice.isCorrect ? { increment: 1 } : undefined } });
-  if (user.isStudent) await recordTitleAnswer(tx, user.id, now);
-  if (user.isStudent && !choice.isCorrect) await recordWrongPracticeAnswer(tx, { userId: user.id, questionId: value.questionId, answeredAt: now });
+  if (user.isStudent && !finalExam) await recordTitleAnswer(tx, user.id, now);
+  if (user.isStudent && !finalExam && !choice.isCorrect) await recordWrongPracticeAnswer(tx, { userId: user.id, questionId: value.questionId, answeredAt: now });
   return { selectedChoiceId: choice.id, isCorrect: choice.isCorrect, explanation: question.explanation, correctChoice: { id: correct.id, choiceLabel: correct.choiceLabel, choiceText: correct.choiceText } };
 }
 
-export async function finishPracticeSession(tx: Prisma.TransactionClient, user: LearningUser, sessionId: string, now: Date) {
-  const session = await lockPracticeSession(tx, user, sessionId);
+export async function finishPracticeSession(tx: Prisma.TransactionClient, user: LearningUser, sessionId: string, now: Date, finalExam = false) {
+  const session = await lockPracticeSession(tx, user, sessionId, finalExam);
   if (session.status === "completed") {
     return { sessionId: session.id, correctCount: session.correctCount, answeredCount: session.answeredCount, earnedPoints: session.earnedPoints, alreadyCompleted: true };
   }
@@ -67,7 +70,7 @@ export async function finishPracticeSession(tx: Prisma.TransactionClient, user: 
   const transactionDate = new Date(`${getTokyoDate(now)}T00:00:00.000Z`);
   const answeredAllQuestions = session.questionCount > 0 && session.answeredCount === session.questionCount;
   const configured = getPracticeCompletionPoints(session.questionCount);
-  const earnsPracticePoints = user.isStudent && session.exam?.code !== ALGORITHM_FINAL_EXAM_CODE;
+  const earnsPracticePoints = user.isStudent && !finalExam;
   const rewardedToday = earnsPracticePoints && configured > 0 ? await tx.pointTransaction.count({ where: { userId: user.id, reason: "practice_complete", transactionDate } }) : 0;
   const completionPoints = earnsPracticePoints && answeredAllQuestions && configured > 0 && rewardedToday < 2 ? configured : 0;
   const correctBonusPoints = earnsPracticePoints && answeredAllQuestions ? Math.floor(session.correctCount / 10) : 0;

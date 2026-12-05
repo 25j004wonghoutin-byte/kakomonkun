@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { StudentShell } from "@/components/student-shell";
 import { PracticeReviewLink } from "@/components/practice-review-link";
 import { ErrorCard, LoadingCard } from "@/components/ui";
-import { ALGORITHM_FINAL_EXAM_CODE, practiceSectionHref } from "@/lib/algorithm-final-practice";
+import { ALGORITHM_FINAL_EXAM_CODE, FINAL_EXAM_SESSIONS_API, practiceSectionHref } from "@/lib/algorithm-final-practice";
 import { readJsonResponse } from "@/lib/read-json-response";
 
 type ResultSession = {
@@ -21,13 +21,14 @@ type ResultSession = {
 
 export default function PracticeResultPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
+  const sessionApi = usePathname()?.startsWith("/final-exams/") ? FINAL_EXAM_SESSIONS_API : "/api/practice/sessions";
   const [session, setSession] = useState<ResultSession | null>(null);
   const [error, setError] = useState<{ sessionId: string; message: string } | null>(null);
 
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    fetch(`/api/practice/sessions/${sessionId}`, { cache: "no-store", signal: controller.signal })
+    fetch(`${sessionApi}/${sessionId}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         const data = await readJsonResponse<ResultSession & { error?: string }>(response);
         if (!response.ok) throw new Error(data?.error ?? "結果を読み込めませんでした。");
@@ -37,7 +38,7 @@ export default function PracticeResultPage() {
       .then(data => { if (active) setSession(data); })
       .catch((cause) => { if (active) setError({ sessionId, message: cause instanceof Error ? cause.message : "結果を読み込めませんでした。" }); });
     return () => { active = false; controller.abort(); };
-  }, [sessionId]);
+  }, [sessionApi, sessionId]);
 
   if (error?.sessionId === sessionId) {
     return (
@@ -100,7 +101,7 @@ export default function PracticeResultPage() {
             </p>
 
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-              <PracticeReviewLink sessionId={sessionId} reviewNotebookCount={session.reviewNotebookCount} />
+              {!coursePractice ? <PracticeReviewLink sessionId={sessionId} reviewNotebookCount={session.reviewNotebookCount} /> : null}
               <Link
                 href={practiceSectionHref(session.exam.code)}
                 className="rounded-xl bg-blue-600 px-6 py-3 font-black text-white transition hover:bg-blue-700"

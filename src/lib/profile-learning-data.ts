@@ -1,5 +1,6 @@
 import "server-only";
 
+import { ALGORITHM_FINAL_EXAM_CODE } from "./algorithm-final-practice";
 import { Prisma } from "../../prisma/generated/client";
 import { PRACTICE_CATEGORIES } from "@/lib/practice-config";
 import { prisma } from "@/lib/prisma";
@@ -91,6 +92,7 @@ export async function getStudentLearningData(
   const sessionWhere: Prisma.PracticeSessionWhereInput = {
     userId,
     status: "completed",
+    exam: { code: { not: ALGORITHM_FINAL_EXAM_CODE } },
     completedAt,
     ...(filters.examId ? { examId: filters.examId } : {}),
   };
@@ -98,6 +100,7 @@ export async function getStudentLearningData(
   const previousMonthWhere: Prisma.PracticeSessionWhereInput = {
     userId,
     status: "completed",
+    exam: { code: { not: ALGORITHM_FINAL_EXAM_CODE } },
     completedAt: { gte: previousStart, lt: start },
     ...(filters.examId ? { examId: filters.examId } : {}),
   };
@@ -107,9 +110,10 @@ export async function getStudentLearningData(
         AND practice_session.completed_at < ${periodRange.end}
       `
     : Prisma.empty;
-  const examCondition = filters.examId
-    ? Prisma.sql`AND practice_session.exam_id = ${filters.examId}::uuid`
-    : Prisma.empty;
+  const examCondition = Prisma.sql`
+    AND exam.code <> ${ALGORITHM_FINAL_EXAM_CODE}
+    ${filters.examId ? Prisma.sql`AND exam.id = ${filters.examId}::uuid` : Prisma.empty}
+  `;
 
   const [
     exams,
@@ -122,7 +126,7 @@ export async function getStudentLearningData(
     historyRows,
   ] = await Promise.all([
     prisma.exam.findMany({
-      where: { isActive: true },
+      where: { isActive: true, code: { not: ALGORITHM_FINAL_EXAM_CODE } },
       orderBy: [{ code: "asc" }],
       select: { id: true, code: true, name: true },
     }),
@@ -149,6 +153,7 @@ export async function getStudentLearningData(
       FROM practice_answers AS answer
       INNER JOIN practice_sessions AS practice_session
         ON practice_session.id = answer.session_id
+      INNER JOIN exams AS exam ON exam.id = practice_session.exam_id
       INNER JOIN questions AS question ON question.id = answer.question_id
       INNER JOIN question_categories AS category ON category.id = question.category_id
       WHERE practice_session.user_id = ${userId}::uuid

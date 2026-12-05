@@ -1,4 +1,4 @@
-import { ALGORITHM_FINAL_EXAM_CODE } from "@/lib/algorithm-final-practice";
+import { ALGORITHM_FINAL_EXAM_CODE, isFinalExamSessionRequest } from "@/lib/algorithm-final-practice";
 import { getCurrentUser } from "@/lib/auth";
 import { badRequest, forbidden, unauthorized } from "@/lib/http";
 import {
@@ -76,6 +76,7 @@ export async function POST(request: Request) {
   }
 
   const isCoursePractice = examCode === ALGORITHM_FINAL_EXAM_CODE;
+  if (isCoursePractice !== isFinalExamSessionRequest(request)) return badRequest("試験の種類が正しくありません。");
   if (isCoursePractice && user.role.name !== "student") return forbidden();
 
   const exam = await prisma.exam.findUnique({ where: { code: examCode } });

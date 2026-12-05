@@ -1,4 +1,4 @@
-import { ALGORITHM_FINAL_EXAM_CODE } from "@/lib/algorithm-final-practice";
+import { ALGORITHM_FINAL_EXAM_CODE, isFinalExamSessionRequest } from "@/lib/algorithm-final-practice";
 import { getCurrentUser } from "@/lib/auth";
 import { forbidden, notFound, unauthorized } from "@/lib/http";
 import { getQuestionPresentation } from "@/lib/official-question";
@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { countPracticeReviewItems } from "@/lib/review-notebook/read";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ sessionId: string }> },
 ) {
   const user = await getCurrentUser();
@@ -56,10 +56,11 @@ export async function GET(
 
   if (!session) return notFound("Practice session not found");
   const coursePractice = session.exam.code === ALGORITHM_FINAL_EXAM_CODE;
+  if (coursePractice !== isFinalExamSessionRequest(request)) return notFound("Practice session not found");
   if (session.userId !== user.id && (coursePractice || user.role.name !== "teacher")) return forbidden();
 
   const answers = new Map(session.answers.map((answer) => [answer.questionId, answer]));
-  const reviewNotebookCount = user.role.name === "student" && session.userId === user.id
+  const reviewNotebookCount = !coursePractice && user.role.name === "student" && session.userId === user.id
     ? await countPracticeReviewItems(prisma, user.id, sessionId) : null;
 
   return Response.json({

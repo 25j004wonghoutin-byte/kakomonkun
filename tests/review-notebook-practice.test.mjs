@@ -19,6 +19,15 @@ test("ordinary mistake resets existing reviewed item and preserves last reviewed
   db.state.practiceAnswers = []; await answer(db); assert.equal(db.state.reviewItems.length, 1); assert.equal(db.state.reviewItems[0].status, "unreviewed"); assert.equal(db.state.reviewItems[0].revision, 2); assert.equal(+db.state.reviewItems[0].lastReviewedAt, +reviewNow);
   db.state.practiceAnswers = []; db.state.reviewItems[0].status = "reviewing"; await answer(db, "correct"); assert.equal(db.state.reviewItems[0].status, "reviewing");
 });
+test("a finals answer only works in Finals and a mistake never enters the notebook", async () => {
+  const db = setup({ sessions: [{ id: "session", userId: "student", status: "in_progress", questionCount: 21, answeredCount: 0, correctCount: 0, earnedPoints: 0, exam: { code: "algorithm_ii_final" } }] });
+  await assert.rejects(answer(db), error => error.status === 404);
+  await db.prisma.$transaction(tx => savePracticeAnswer(
+    tx, { id: "student", isStudent: true }, "session", { questionId: "q", selectedChoiceId: "wrong" }, reviewNow, true,
+  ));
+  assert.equal(db.state.sessions[0].answeredCount, 1);
+  assert.equal(db.state.reviewItems.length, 0);
+});
 test("notebook registration failure rolls back ordinary answer counters and activity", async () => {
   const db = setup({ failReviewItem: true }); const before = structuredClone(db.state); await assert.rejects(answer(db)); assert.deepEqual(db.state, before);
 });

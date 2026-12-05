@@ -1,3 +1,4 @@
+import { ALGORITHM_FINAL_EXAM_CODE } from "@/lib/algorithm-final-practice";
 import { getCurrentUser } from "@/lib/auth";
 import { getOrCreateAiExplanation } from "@/lib/ai-explanations";
 import { isDevTestAuthEnabled } from "@/lib/dev-auth";
@@ -29,7 +30,7 @@ export async function POST(
 
   const [session, sessionQuestion, answer] = await Promise.all([
     prisma.practiceSession.findUnique({
-      where: { id: sessionId },
+      where: { id: sessionId, exam: { code: { not: ALGORITHM_FINAL_EXAM_CODE } } },
       select: { userId: true },
     }),
     prisma.practiceSessionQuestion.findUnique({

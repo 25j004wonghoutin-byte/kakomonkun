@@ -76,8 +76,9 @@ export function QuizQuestionCard({
   resultExtra,
   resultActions,
 }: QuizQuestionCardProps) {
-  const courseScan = question?.displayMode === "course_scan";
-  const officialScan = Boolean((question?.displayMode === "official_scan" || courseScan) && question?.imagePath);
+  const officialScan = Boolean(
+    question?.displayMode === "official_scan" && question.imagePath,
+  );
 
   return (
     <section className="question-card">
@@ -256,7 +257,7 @@ export function QuizQuestionCard({
               <div className="mt-5 rounded-md border border-emerald-200 bg-emerald-50 p-4">
                 <div className="text-sm font-black text-emerald-700">解説</div>
                 <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-slate-700">
-                  {courseScan ? null : answerResult.explanation ?? "この問題の解説はまだ登録されていません。"}
+                  {answerResult.explanation ?? "この問題の解説はまだ登録されていません。"}
                 </p>
               </div>
 

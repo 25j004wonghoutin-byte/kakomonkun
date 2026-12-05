@@ -1,10 +1,11 @@
+import { isFinalExamSessionRequest } from "@/lib/algorithm-final-practice";
 import { getCurrentUser } from "@/lib/auth";
 import { unauthorized } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { finishPracticeSession, LearningEventError } from "@/lib/titles/learning-events";
 
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ sessionId: string }> },
 ) {
   const user = await getCurrentUser();
@@ -13,7 +14,7 @@ export async function POST(
   const { sessionId } = await context.params;
   try {
     const result = await prisma.$transaction((tx) => finishPracticeSession(
-      tx, { id: user.id, isStudent: user.role.name === "student" }, sessionId, new Date(),
+      tx, { id: user.id, isStudent: user.role.name === "student" }, sessionId, new Date(), isFinalExamSessionRequest(request),
     ), { timeout: 30_000 });
     return Response.json(result);
   } catch (cause) {

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { ALGORITHM_FINAL_EXAM_CODE } from "./algorithm-final-practice";
 import { PRACTICE_CATEGORIES } from "@/lib/practice-config";
 import { prisma } from "@/lib/prisma";
 import { getTokyoMonthRange } from "@/lib/tokyo-date";
@@ -140,6 +141,7 @@ export async function getStudentProfileData(userId: string): Promise<ProfilePage
       where: {
         userId,
         status: "completed",
+        exam: { code: { not: ALGORITHM_FINAL_EXAM_CODE } },
         completedAt: { gte: start, lt: end },
       },
       _count: { _all: true },
@@ -149,6 +151,7 @@ export async function getStudentProfileData(userId: string): Promise<ProfilePage
       where: {
         userId,
         status: "completed",
+        exam: { code: { not: ALGORITHM_FINAL_EXAM_CODE } },
         completedAt: { gte: previousStart, lt: start },
       },
       _sum: { answeredCount: true, correctCount: true },
@@ -177,10 +180,12 @@ export async function getStudentProfileData(userId: string): Promise<ProfilePage
         ) AS month_correct
       FROM practice_answers AS answer
       INNER JOIN practice_sessions AS session ON session.id = answer.session_id
+      INNER JOIN exams AS exam ON exam.id = session.exam_id
       INNER JOIN questions AS question ON question.id = answer.question_id
       INNER JOIN question_categories AS category ON category.id = question.category_id
       WHERE session.user_id = ${userId}::uuid
         AND session.status = 'completed'
+        AND exam.code <> ${ALGORITHM_FINAL_EXAM_CODE}
       GROUP BY category.code, category.name, category.sort_order
       ORDER BY category.sort_order
     `,
@@ -188,6 +193,7 @@ export async function getStudentProfileData(userId: string): Promise<ProfilePage
       where: {
         userId,
         status: "completed",
+        exam: { code: { not: ALGORITHM_FINAL_EXAM_CODE } },
         completedAt: { not: null },
       },
       orderBy: { completedAt: "desc" },

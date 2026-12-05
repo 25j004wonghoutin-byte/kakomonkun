@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ALGORITHM_FINAL_EXAM_CODE, ALGORITHM_FINAL_QUESTION_COUNT } from "@/lib/algorithm-final-practice";
+import { ALGORITHM_FINAL_EXAM_CODE, ALGORITHM_FINAL_QUESTION_COUNT, FINAL_EXAM_SESSIONS_API } from "@/lib/algorithm-final-practice";
 
 export function StartFinalExam({ available }: { available: boolean }) {
   const router = useRouter();
@@ -14,7 +14,7 @@ export function StartFinalExam({ available }: { available: boolean }) {
     setStarting(true);
     setError("");
     try {
-      const response = await fetch("/api/practice/sessions", {
+      const response = await fetch(FINAL_EXAM_SESSIONS_API, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ examCode: ALGORITHM_FINAL_EXAM_CODE, questionCount: ALGORITHM_FINAL_QUESTION_COUNT }),
