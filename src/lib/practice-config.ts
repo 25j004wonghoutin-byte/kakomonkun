@@ -1,4 +1,4 @@
-import { ALGORITHM_FINAL_EXAM_CODE, ALGORITHM_FINAL_QUESTION_COUNT } from "./algorithm-final-practice";
+import { FINAL_EXAMS } from "./final-exam-practice";
 
 export const ALL_PRACTICE_CATEGORY_CODE = "all" as const;
 
@@ -17,7 +17,7 @@ export type PracticeCategoryCode =
   | (typeof PRACTICE_CATEGORIES)[number]["code"];
 
 type StandardPracticeQuestionCount = (typeof PRACTICE_QUESTION_COUNTS)[number];
-export type PracticeQuestionCount = StandardPracticeQuestionCount | typeof ALGORITHM_FINAL_QUESTION_COUNT;
+export type PracticeQuestionCount = StandardPracticeQuestionCount | (typeof FINAL_EXAMS)[number]["questionCount"];
 
 export const PRACTICE_COMPLETION_POINTS: Record<StandardPracticeQuestionCount, number> = {
   30: 5,
@@ -33,12 +33,12 @@ export function isPracticeCategoryCode(value: unknown): value is PracticeCategor
 }
 
 export function isPracticeQuestionCount(value: unknown): value is PracticeQuestionCount {
-  return value === ALGORITHM_FINAL_QUESTION_COUNT || PRACTICE_QUESTION_COUNTS.some((count) => count === value);
+  return FINAL_EXAMS.some((exam) => exam.questionCount === value) || PRACTICE_QUESTION_COUNTS.some((count) => count === value);
 }
 
 export function getPracticeCompletionPoints(questionCount: number) {
-  if (!isPracticeQuestionCount(questionCount) || questionCount === ALGORITHM_FINAL_QUESTION_COUNT) return 0;
-  return PRACTICE_COMPLETION_POINTS[questionCount];
+  const configuredCount = PRACTICE_QUESTION_COUNTS.find((count) => count === questionCount);
+  return configuredCount === undefined ? 0 : PRACTICE_COMPLETION_POINTS[configuredCount];
 }
 
 export function supportsPracticeCategorySelection(examCode: string) {
@@ -46,7 +46,8 @@ export function supportsPracticeCategorySelection(examCode: string) {
 }
 
 export function getPracticeQuestionCounts(examCode: string): readonly PracticeQuestionCount[] {
-  if (examCode === ALGORITHM_FINAL_EXAM_CODE) return [ALGORITHM_FINAL_QUESTION_COUNT];
+  const finalExam = FINAL_EXAMS.find((exam) => exam.code === examCode);
+  if (finalExam) return [finalExam.questionCount];
   if (examCode === "it_passport") return PRACTICE_QUESTION_COUNTS;
   return examCode === "fe" ? [30, 60] : [];
 }

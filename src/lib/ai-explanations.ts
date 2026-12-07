@@ -1,4 +1,4 @@
-import { ALGORITHM_FINAL_EXAM_CODE } from "./algorithm-final-practice";
+import { FINAL_EXAM_CODES } from "./final-exam-practice";
 import { createHash } from "node:crypto";
 import { generateAiExplanation, getGeminiModelName } from "@/lib/gemini";
 import { prisma } from "@/lib/prisma";
@@ -12,7 +12,7 @@ export async function getOrCreateAiExplanation({
 }) {
   const modelName = getGeminiModelName();
   const metadata = await prisma.question.findUnique({
-    where: { id: questionId, exam: { code: { not: ALGORITHM_FINAL_EXAM_CODE } } },
+    where: { id: questionId, exam: { code: { notIn: FINAL_EXAM_CODES } } },
     select: { imagePath: true },
   });
   if (!metadata) return null;

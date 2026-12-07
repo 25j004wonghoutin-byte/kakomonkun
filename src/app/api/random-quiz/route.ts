@@ -1,4 +1,4 @@
-import { ALGORITHM_FINAL_EXAM_CODE } from "@/lib/algorithm-final-practice";
+import { FINAL_EXAM_CODES } from "@/lib/final-exam-practice";
 import { getCurrentUser } from "@/lib/auth";
 import { badRequest, notFound, unauthorized } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
   const question = await prisma.question.findFirst({
     where: {
       id: body.questionId,
-      exam: { code: { not: ALGORITHM_FINAL_EXAM_CODE } },
+      exam: { code: { notIn: FINAL_EXAM_CODES } },
       status: "published",
       deletedAt: null,
     },

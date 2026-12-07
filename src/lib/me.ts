@@ -1,6 +1,6 @@
 import type { PrismaClient } from "../../prisma/generated/client";
 import { displayNameForRole } from "@/lib/teacher/identity";
-import { canAccessAlgorithmFinal } from "./algorithm-final-practice";
+import { canAccessFinalExams } from "./final-exam-practice";
 
 export type MeActor = {
   id: string;
@@ -29,7 +29,7 @@ export function getStudentIdentity(user: MeActor): StudentIdentity {
     id: user.id,
     displayName: displayNameForRole(user.role.name, user.displayName),
     avatarUrl: user.role.name === "student" ? user.studentProfile?.avatarUrl ?? null : null,
-    canAccessAlgorithmFinal: canAccessAlgorithmFinal(user),
+    canAccessAlgorithmFinal: canAccessFinalExams(user),
   };
 }
 
@@ -74,7 +74,7 @@ export function createMeHandler(deps: {
       id: user.id,
       displayName: displayNameForRole(user.role.name, user.displayName),
       role: user.role.name,
-      canAccessAlgorithmFinal: canAccessAlgorithmFinal(user),
+      canAccessAlgorithmFinal: canAccessFinalExams(user),
       profile,
     };
     return Response.json(payload, { headers });

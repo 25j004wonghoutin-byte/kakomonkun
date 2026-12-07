@@ -1,11 +1,11 @@
 import { notFound, redirect } from "next/navigation";
-import { canAccessAlgorithmFinal } from "@/lib/algorithm-final-practice";
+import { canAccessFinalExams } from "@/lib/final-exam-practice";
 import { getCurrentUser } from "@/lib/auth";
 
-export async function requireAlgorithmFinalStudent(returnTo: string) {
+export async function requireFinalExamStudent(returnTo: string) {
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=" + encodeURIComponent(returnTo));
   if (user.role.name !== "student") redirect("/teacher");
-  if (!canAccessAlgorithmFinal(user)) notFound();
+  if (!canAccessFinalExams(user)) notFound();
   return user;
 }

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { StudentShell } from "@/components/student-shell";
 import { PracticeReviewLink } from "@/components/practice-review-link";
 import { ErrorCard, LoadingCard } from "@/components/ui";
-import { ALGORITHM_FINAL_EXAM_CODE, FINAL_EXAM_SESSIONS_API, practiceSectionHref } from "@/lib/algorithm-final-practice";
+import { isFinalExamCode, FINAL_EXAM_SESSIONS_API, practiceSectionHref } from "@/lib/final-exam-practice";
 import { readJsonResponse } from "@/lib/read-json-response";
 
 type ResultSession = {
@@ -59,7 +59,7 @@ export default function PracticeResultPage() {
   const accuracy =
     session.answeredCount > 0 ? Math.round((session.correctCount / session.answeredCount) * 100) : 0;
   const answeredAllQuestions = session.answeredCount === session.questionCount;
-  const coursePractice = session.exam.code === ALGORITHM_FINAL_EXAM_CODE;
+  const coursePractice = isFinalExamCode(session.exam.code);
 
   return (
     <StudentShell>

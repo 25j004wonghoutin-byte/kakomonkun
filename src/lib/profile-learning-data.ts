@@ -1,6 +1,6 @@
 import "server-only";
 
-import { ALGORITHM_FINAL_EXAM_CODE } from "./algorithm-final-practice";
+import { FINAL_EXAM_CODES } from "./final-exam-practice";
 import { Prisma } from "../../prisma/generated/client";
 import { PRACTICE_CATEGORIES } from "@/lib/practice-config";
 import { prisma } from "@/lib/prisma";
@@ -92,7 +92,7 @@ export async function getStudentLearningData(
   const sessionWhere: Prisma.PracticeSessionWhereInput = {
     userId,
     status: "completed",
-    exam: { code: { not: ALGORITHM_FINAL_EXAM_CODE } },
+    exam: { code: { notIn: FINAL_EXAM_CODES } },
     completedAt,
     ...(filters.examId ? { examId: filters.examId } : {}),
   };
@@ -100,7 +100,7 @@ export async function getStudentLearningData(
   const previousMonthWhere: Prisma.PracticeSessionWhereInput = {
     userId,
     status: "completed",
-    exam: { code: { not: ALGORITHM_FINAL_EXAM_CODE } },
+    exam: { code: { notIn: FINAL_EXAM_CODES } },
     completedAt: { gte: previousStart, lt: start },
     ...(filters.examId ? { examId: filters.examId } : {}),
   };
@@ -111,7 +111,7 @@ export async function getStudentLearningData(
       `
     : Prisma.empty;
   const examCondition = Prisma.sql`
-    AND exam.code <> ${ALGORITHM_FINAL_EXAM_CODE}
+    AND exam.code NOT IN (${Prisma.join(FINAL_EXAM_CODES)})
     ${filters.examId ? Prisma.sql`AND exam.id = ${filters.examId}::uuid` : Prisma.empty}
   `;
 
@@ -126,7 +126,7 @@ export async function getStudentLearningData(
     historyRows,
   ] = await Promise.all([
     prisma.exam.findMany({
-      where: { isActive: true, code: { not: ALGORITHM_FINAL_EXAM_CODE } },
+      where: { isActive: true, code: { notIn: FINAL_EXAM_CODES } },
       orderBy: [{ code: "asc" }],
       select: { id: true, code: true, name: true },
     }),

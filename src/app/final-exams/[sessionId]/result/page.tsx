@@ -1,8 +1,8 @@
 import PracticeResultPage from "@/app/practice/[sessionId]/result/page";
-import { requireAlgorithmFinalStudent } from "../../access";
+import { requireFinalExamStudent } from "../../access";
 
 export default async function FinalExamPage({ params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params;
-  await requireAlgorithmFinalStudent("/final-exams/" + sessionId + "/result");
+  await requireFinalExamStudent("/final-exams/" + sessionId + "/result");
   return <PracticeResultPage />;
 }

@@ -1,4 +1,4 @@
-import { ALGORITHM_FINAL_ACCESS_MESSAGE, ALGORITHM_FINAL_EXAM_CODE, canAccessAlgorithmFinal, isFinalExamSessionRequest } from "@/lib/algorithm-final-practice";
+import { FINAL_EXAM_ACCESS_MESSAGE, FINAL_EXAM_CODES, canAccessFinalExams, isFinalExamCode, isFinalExamSessionRequest } from "@/lib/final-exam-practice";
 import { getCurrentUser } from "@/lib/auth";
 import { badRequest, forbidden, unauthorized } from "@/lib/http";
 import {
@@ -15,6 +15,7 @@ type CreateSessionBody = {
   examCode?: string;
   categoryCode?: string;
   questionCount?: number;
+  order?: unknown;
 };
 
 type CandidateQuestion = {
@@ -34,7 +35,7 @@ export async function GET() {
     where: {
       userId: user.id,
       status: "in_progress",
-      exam: { code: { not: ALGORITHM_FINAL_EXAM_CODE } },
+      exam: { code: { notIn: FINAL_EXAM_CODES } },
     },
     orderBy: { updatedAt: "desc" },
     take: 6,
@@ -60,7 +61,7 @@ export async function POST(request: Request) {
   if (!user) return unauthorized();
   if (!["student", "teacher"].includes(user.role.name)) return forbidden();
   const finalExam = isFinalExamSessionRequest(request);
-  if (finalExam && !canAccessAlgorithmFinal(user)) return forbidden(ALGORITHM_FINAL_ACCESS_MESSAGE);
+  if (finalExam && !canAccessFinalExams(user)) return forbidden(FINAL_EXAM_ACCESS_MESSAGE);
 
   let body: CreateSessionBody;
   try {
@@ -77,8 +78,12 @@ export async function POST(request: Request) {
     return badRequest("questionCount must be " + getPracticeQuestionCounts(examCode).join(", "));
   }
 
-  const isCoursePractice = examCode === ALGORITHM_FINAL_EXAM_CODE;
+  const isCoursePractice = isFinalExamCode(examCode);
   if (isCoursePractice !== finalExam) return badRequest("試験の種類が正しくありません。");
+
+  if (finalExam && body.order !== undefined && body.order !== "original" && body.order !== "random") {
+    return badRequest("出題順が正しくありません。");
+  }
 
   const exam = await prisma.exam.findUnique({ where: { code: examCode } });
   if (!exam || !exam.isActive) return badRequest("Unknown or inactive exam");
@@ -125,7 +130,9 @@ export async function POST(request: Request) {
     });
   }
 
-  const orderedQuestions = isCoursePractice ? selectedCandidates.questions : shuffle(selectedCandidates.questions);
+  const orderedQuestions = !isCoursePractice || body.order === "random"
+    ? shuffle(selectedCandidates.questions)
+    : selectedCandidates.questions;
   const selected = orderedQuestions.map((question, index) => ({
     questionId: question.id,
     orderNo: index + 1,

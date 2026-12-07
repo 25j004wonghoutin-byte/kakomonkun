@@ -1,7 +1,7 @@
 "use client";
 
 import { CourseExplanation } from "@/components/course-explanation";
-import { ALGORITHM_FINAL_EXAM_CODE, FINAL_EXAM_SESSIONS_API, practiceSectionHref } from "@/lib/algorithm-final-practice";
+import { isFinalExamCode, FINAL_EXAM_SESSIONS_API, practiceSectionHref } from "@/lib/final-exam-practice";
 import { QuestionImage } from "@/components/question-image";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
@@ -29,6 +29,8 @@ type CorrectChoice = {
 
 type PracticeAnswerResult = {
   selectedChoiceId: string;
+  selectedChoiceIds?: string[];
+  correctChoices?: CorrectChoice[];
   isCorrect: boolean;
   correctChoice: CorrectChoice | null;
   explanation?: string | null;
@@ -39,6 +41,7 @@ type PracticeQuestion = {
   orderNo: number;
   text: string;
   imagePath: string | null;
+  multipleChoice?: boolean;
   category: {
     code: string;
     name: string;
@@ -74,7 +77,7 @@ export default function PracticeSessionPage() {
   const router = useRouter();
   const [session, setSession] = useState<Session | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [selectedChoice, setSelectedChoice] = useState("");
+  const [selectedChoiceIds, setSelectedChoiceIds] = useState<string[]>([]);
   const [answerResult, setAnswerResult] = useState<PracticeAnswerResult | null>(null);
   const [aiExplanations, setAiExplanations] = useState<Record<string, AiExplanationResult>>({});
   const [aiErrors, setAiErrors] = useState<Record<string, string>>({});
@@ -99,7 +102,7 @@ export default function PracticeSessionPage() {
         const firstUnanswered = data.questions.findIndex((question) => !question.answer);
         const index = firstUnanswered === -1 ? Math.max(0, data.questions.length - 1) : firstUnanswered;
         setCurrentIndex(index);
-        setSelectedChoice(data.questions[index]?.answer?.selectedChoiceId ?? "");
+        setSelectedChoiceIds(getSelectedChoiceIds(data.questions[index]?.answer));
       })
       .catch((cause) => setError(cause instanceof Error ? cause.message : "読み込みに失敗しました。"))
       .finally(() => setLoading(false));
@@ -119,7 +122,7 @@ export default function PracticeSessionPage() {
   );
 
   async function submitAnswer() {
-    if (!question || !selectedChoice || question.answer || submitting || answerInFlight.current) return;
+    if (!question || selectedChoiceIds.length === 0 || question.answer || submitting || answerInFlight.current) return;
     answerInFlight.current = true;
     setSubmitting(true);
     setError("");
@@ -131,7 +134,7 @@ export default function PracticeSessionPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             questionId: question.id,
-            selectedChoiceId: selectedChoice,
+            ...(question.multipleChoice ? { selectedChoiceIds } : { selectedChoiceId: selectedChoiceIds[0] }),
           }),
         });
         const result = await readJsonResponse<PracticeAnswerResult & { error?: string }>(response);
@@ -151,12 +154,7 @@ export default function PracticeSessionPage() {
                 item.id === question.id
                   ? {
                       ...item,
-                      answer: {
-                        selectedChoiceId: selectedChoice,
-                        isCorrect: data.isCorrect,
-                        correctChoice: data.correctChoice ?? null,
-                        explanation: data.explanation ?? null,
-                      },
+                      answer: data,
                     }
                   : item,
               ),
@@ -213,7 +211,7 @@ export default function PracticeSessionPage() {
   async function finishPractice() {
     if (!session || submitting || answerInFlight.current) return;
     const remaining = session.questionCount - session.answeredCount;
-    const completionWarning = session.exam.code === ALGORITHM_FINAL_EXAM_CODE
+    const completionWarning = isFinalExamCode(session.exam.code)
       ? ""
       : `ここで終了すると、練習完了の${getPracticeCompletionPoints(session.questionCount)}ptは獲得できません。`;
     if (remaining > 0 && !window.confirm(`未回答の問題が${remaining}問あります。${completionWarning}結果を保存して終了しますか？`)) {
@@ -237,7 +235,7 @@ export default function PracticeSessionPage() {
     if (!session || submitting || answerInFlight.current) return;
     questionNavigationPending.current = index !== currentIndex;
     setCurrentIndex(index);
-    setSelectedChoice(session.questions[index].answer?.selectedChoiceId ?? "");
+    setSelectedChoiceIds(getSelectedChoiceIds(session.questions[index].answer));
     setAnswerResult(null);
     setError("");
   }
@@ -265,9 +263,11 @@ export default function PracticeSessionPage() {
   const aiLoading = aiLoadingQuestionId === question.id;
   const answeredAllQuestions = session.answeredCount === session.questionCount;
   const nextUnansweredIndex = findNextUnansweredIndex(session.questions, currentIndex);
-  const coursePractice = session.exam.code === ALGORITHM_FINAL_EXAM_CODE;
+  const coursePractice = isFinalExamCode(session.exam.code);
   const officialScan = question.displayMode === "official_scan" && Boolean(question.imagePath);
-  const scanChoiceGroup = officialScan || question.displayMode === "course_scan";
+  const courseScan = question.displayMode === "course_scan";
+  const scanChoiceGroup = officialScan || courseScan;
+  const correctLabels = displayedResult?.correctChoices?.map((choice) => choice.choiceLabel).join("、") ?? displayedResult?.correctChoice?.choiceLabel;
 
   return (
     <StudentShell>
@@ -318,7 +318,7 @@ export default function PracticeSessionPage() {
           </p>
         ) : null}
 
-        {coursePractice ? <p className="mt-2 text-right text-xs text-slate-500">出典：提供資料「第5章 サンプル問題」</p> : null}
+        {courseScan ? <p className="mt-2 text-right text-xs text-slate-500">出典：提供資料「第5章 サンプル問題」</p> : null}
 
         <div
           className={
@@ -328,8 +328,8 @@ export default function PracticeSessionPage() {
           }
         >
           {question.choices.map((choice) => {
-            const chosen = selectedChoice === choice.id;
-            const correct = Boolean(displayedResult?.correctChoice?.id === choice.id);
+            const chosen = selectedChoiceIds.includes(choice.id);
+            const correct = displayedResult?.correctChoices?.some(({ id }) => id === choice.id) ?? (displayedResult?.correctChoice?.id === choice.id);
             const wrong = Boolean(displayedResult && chosen && !correct);
             const delayedCorrectReveal = Boolean(displayedResult && !displayedResult.isCorrect && correct);
 
@@ -338,7 +338,11 @@ export default function PracticeSessionPage() {
                 key={choice.id}
                 type="button"
                 disabled={Boolean(displayedResult) || submitting}
-                onClick={() => setSelectedChoice(choice.id)}
+                aria-pressed={chosen}
+                onClick={() => setSelectedChoiceIds((current) => {
+                  if (!question.multipleChoice) return [choice.id];
+                  return current.includes(choice.id) ? current.filter((id) => id !== choice.id) : [...current, choice.id];
+                })}
                 className={`relative flex min-h-16 items-center gap-4 rounded-2xl border font-bold transition-colors ${
                   correct
                     ? "border-emerald-400 bg-emerald-50 text-emerald-900"
@@ -353,9 +357,9 @@ export default function PracticeSessionPage() {
                   <span className="text-base font-black">{choice.choiceLabel}</span>
                 ) : (
                   <>
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-slate-100 text-sm font-black">
-                      {choice.choiceLabel}
-                    </span>
+                    {choice.choiceLabel !== choice.choiceText ? (
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-slate-100 text-sm font-black">{choice.choiceLabel}</span>
+                    ) : null}
                     <QuestionChoiceContent text={choice.choiceText} label={choice.choiceLabel} />
                   </>
                 )}
@@ -388,7 +392,7 @@ export default function PracticeSessionPage() {
             </p>
             {!displayedResult.isCorrect && displayedResult.correctChoice ? (
               <p className="mt-2 text-sm font-bold leading-6 text-slate-700">
-                正解は {displayedResult.correctChoice.choiceLabel} です。
+                正解は {correctLabels} です。
               </p>
             ) : null}
             {!coursePractice && displayedResult.explanation ? (
@@ -397,7 +401,7 @@ export default function PracticeSessionPage() {
           </div>
         ) : null}
 
-        {coursePractice && displayedResult ? <CourseExplanation key={question.id} questionId={question.id} explanation={displayedResult.explanation ?? null} /> : null}
+        {courseScan && displayedResult ? <CourseExplanation key={question.id} questionId={question.id} explanation={displayedResult.explanation ?? null} /> : null}
 
         {displayedResult && !coursePractice ? (
           <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 p-5">
@@ -457,7 +461,7 @@ export default function PracticeSessionPage() {
             <button
               type="button"
               onClick={submitAnswer}
-              disabled={!selectedChoice || submitting}
+              disabled={selectedChoiceIds.length === 0 || submitting}
               className="rounded-xl bg-blue-600 px-6 py-3 font-black text-white transition hover:bg-blue-700 active:scale-[0.97] motion-reduce:transform-none disabled:cursor-not-allowed disabled:bg-slate-300"
             >
               {submitting ? "保存中..." : "回答する"}
@@ -512,6 +516,10 @@ export default function PracticeSessionPage() {
       </div>
     </StudentShell>
   );
+}
+
+function getSelectedChoiceIds(answer: PracticeAnswerResult | undefined | null) {
+  return answer?.selectedChoiceIds ?? (answer ? [answer.selectedChoiceId] : []);
 }
 
 function findNextUnansweredIndex(questions: PracticeQuestion[], currentIndex: number) {

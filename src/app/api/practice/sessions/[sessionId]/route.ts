@@ -1,4 +1,4 @@
-import { ALGORITHM_FINAL_ACCESS_MESSAGE, ALGORITHM_FINAL_EXAM_CODE, canAccessAlgorithmFinal, isFinalExamSessionRequest } from "@/lib/algorithm-final-practice";
+import { FINAL_EXAM_ACCESS_MESSAGE, isFinalExamCode, canAccessFinalExams, isFinalExamSessionRequest } from "@/lib/final-exam-practice";
 import { getCurrentUser } from "@/lib/auth";
 import { forbidden, notFound, unauthorized } from "@/lib/http";
 import { getQuestionPresentation } from "@/lib/official-question";
@@ -12,7 +12,7 @@ export async function GET(
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   const finalExam = isFinalExamSessionRequest(request);
-  if (finalExam && !canAccessAlgorithmFinal(user)) return forbidden(ALGORITHM_FINAL_ACCESS_MESSAGE);
+  if (finalExam && !canAccessFinalExams(user)) return forbidden(FINAL_EXAM_ACCESS_MESSAGE);
 
   const { sessionId } = await context.params;
   const session = await prisma.practiceSession.findUnique({
@@ -49,6 +49,7 @@ export async function GET(
         select: {
           questionId: true,
           selectedChoiceId: true,
+          selectedChoiceIds: true,
           isCorrect: true,
           orderNo: true,
         },
@@ -57,7 +58,7 @@ export async function GET(
   });
 
   if (!session) return notFound("Practice session not found");
-  const coursePractice = session.exam.code === ALGORITHM_FINAL_EXAM_CODE;
+  const coursePractice = isFinalExamCode(session.exam.code);
   if (coursePractice !== finalExam) return notFound("Practice session not found");
   if (session.userId !== user.id && (coursePractice || user.role.name !== "teacher")) return forbidden();
 
@@ -79,6 +80,7 @@ export async function GET(
       orderNo,
       text: question.questionText,
       imagePath: question.imagePath,
+      multipleChoice: coursePractice && question.questionType === "multiple_choice",
       category: question.category,
       ...getQuestionPresentation(question),
       choices: question.choices.map((choice) => ({
@@ -102,6 +104,7 @@ function buildAnswer(
   answer:
     | {
         selectedChoiceId: string;
+        selectedChoiceIds: string[];
         isCorrect: boolean;
         orderNo: number;
       }
@@ -110,17 +113,13 @@ function buildAnswer(
 ) {
   if (!answer) return null;
 
-  const correctChoice = choices.find((choice) => choice.isCorrect);
+  const { selectedChoiceIds, ...singleAnswer } = answer;
+  const correctChoices = choices.filter((choice) => choice.isCorrect).map(({ id, choiceLabel, choiceText }) => ({ id, choiceLabel, choiceText }));
 
   return {
-    ...answer,
+    ...singleAnswer,
+    ...(selectedChoiceIds?.length > 0 ? { selectedChoiceIds, correctChoices } : {}),
     ...(explanation !== undefined ? { explanation } : {}),
-    correctChoice: correctChoice
-      ? {
-          id: correctChoice.id,
-          choiceLabel: correctChoice.choiceLabel,
-          choiceText: correctChoice.choiceText,
-        }
-      : null,
+    correctChoice: correctChoices[0] ?? null,
   };
 }

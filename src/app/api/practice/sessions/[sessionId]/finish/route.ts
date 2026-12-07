@@ -1,4 +1,4 @@
-import { ALGORITHM_FINAL_ACCESS_MESSAGE, canAccessAlgorithmFinal, isFinalExamSessionRequest } from "@/lib/algorithm-final-practice";
+import { FINAL_EXAM_ACCESS_MESSAGE, canAccessFinalExams, isFinalExamSessionRequest } from "@/lib/final-exam-practice";
 import { getCurrentUser } from "@/lib/auth";
 import { forbidden, unauthorized } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
@@ -11,7 +11,7 @@ export async function POST(
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   const finalExam = isFinalExamSessionRequest(request);
-  if (finalExam && !canAccessAlgorithmFinal(user)) return forbidden(ALGORITHM_FINAL_ACCESS_MESSAGE);
+  if (finalExam && !canAccessFinalExams(user)) return forbidden(FINAL_EXAM_ACCESS_MESSAGE);
 
   const { sessionId } = await context.params;
   try {

@@ -6,7 +6,7 @@ const empty = () => ({ profile: null, daily: [], random: [], practiceAnswers: []
 async function read(row, enabled = true) {
  assert.equal(typeof history.readTitleHistory,"function");
  let calls=0;
- const tx={ $queryRaw:async(query)=>{calls++;const strings={join:()=>query.sql},values=query.values;assert.match(strings.join("?"),/title-history/);assert.deepEqual(values,["student",enabled]);if(!enabled){assert.ok(!strings.join("?").includes("public.mock_answers"),"disabled feature must not depend on mock tables");}assert.ok(!strings.join("?").includes("student'"));return row===undefined?[]:[row];} };
+ const tx={ $queryRaw:async(query)=>{calls++;const strings={join:()=>query.sql},values=query.values;assert.match(strings.join("?"),/title-history/);assert.deepEqual(values,["student",enabled,["algorithm_ii_final","intellectual_property_final"]]);assert.match(query.sql,/e\.code <> ALL/);if(!enabled){assert.ok(!strings.join("?").includes("public.mock_answers"),"disabled feature must not depend on mock tables");}assert.ok(!strings.join("?").includes("student'"));return row===undefined?[]:[row];} };
  const result=await history.readTitleHistory(tx,"student",enabled);assert.equal(calls,1,"history must require only one database round trip");return result;
 }
 test("an empty student's history uses one parameterized read and keeps empty totals",async()=>{

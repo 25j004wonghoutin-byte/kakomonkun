@@ -246,6 +246,7 @@ model PracticeAnswer {
   sessionId        String          @map("session_id") @db.Uuid
   questionId       String          @map("question_id") @db.Uuid
   selectedChoiceId String          @map("selected_choice_id") @db.Uuid
+  selectedChoiceIds String[]       @default([]) @map("selected_choice_ids") @db.Uuid
   isCorrect        Boolean         @map("is_correct")
   orderNo          Int             @map("order_no")
   answeredAt       DateTime        @default(now()) @map("answered_at") @db.Timestamptz(3)

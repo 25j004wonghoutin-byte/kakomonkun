@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { ALGORITHM_FINAL_ACCESS_MESSAGE, ALGORITHM_FINAL_EXAM_CODE, canAccessAlgorithmFinal, getCourseExplanationFilename } from "@/lib/algorithm-final-practice";
+import { ALGORITHM_FINAL_EXAM_CODE, getCourseExplanationFilename } from "@/lib/algorithm-final-practice";
+import { FINAL_EXAM_ACCESS_MESSAGE, canAccessFinalExams } from "@/lib/final-exam-practice";
 import { getCurrentUser } from "@/lib/auth";
 import { forbidden, notFound, unauthorized } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
@@ -8,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 export async function GET(_request: Request, context: { params: Promise<{ questionId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
-  if (!canAccessAlgorithmFinal(user)) return forbidden(ALGORITHM_FINAL_ACCESS_MESSAGE);
+  if (!canAccessFinalExams(user)) return forbidden(FINAL_EXAM_ACCESS_MESSAGE);
   const { questionId } = await context.params;
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(questionId)) return notFound();
 

@@ -40,11 +40,11 @@ test("original explanations are private and authored explanations do not request
 });
 
 test("only students with an email beginning with 22 or 25 can view the algorithm final", async () => {
-  const { canAccessAlgorithmFinal } = await import("../src/lib/algorithm-final-practice.ts");
-  assert.equal(canAccessAlgorithmFinal({ email: "22student@example.com", role: { name: "student" } }), true);
-  assert.equal(canAccessAlgorithmFinal({ email: "25student@example.com", role: { name: "student" } }), true);
-  assert.equal(canAccessAlgorithmFinal({ email: "23student@example.com", role: { name: "student" } }), false);
-  assert.equal(canAccessAlgorithmFinal({ email: "student25@example.com", role: { name: "student" } }), false);
-  assert.equal(canAccessAlgorithmFinal({ email: "25teacher@example.com", role: { name: "teacher" } }), false);
-  assert.equal(canAccessAlgorithmFinal(null), false);
+  const { canAccessFinalExams } = await import("../src/lib/final-exam-practice.ts");
+  assert.equal(canAccessFinalExams({ email: "22student@example.com", role: { name: "student" } }), true);
+  assert.equal(canAccessFinalExams({ email: "25student@example.com", role: { name: "student" } }), true);
+  assert.equal(canAccessFinalExams({ email: "23student@example.com", role: { name: "student" } }), false);
+  assert.equal(canAccessFinalExams({ email: "student25@example.com", role: { name: "student" } }), false);
+  assert.equal(canAccessFinalExams({ email: "25teacher@example.com", role: { name: "teacher" } }), false);
+  assert.equal(canAccessFinalExams(null), false);
 });

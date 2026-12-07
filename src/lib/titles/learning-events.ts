@@ -1,5 +1,5 @@
 import type { Prisma } from "../../../prisma/generated/client";
-import { ALGORITHM_FINAL_EXAM_CODE } from "../algorithm-final-practice";
+import { isFinalExamCode } from "../final-exam-practice";
 import { getPracticeCompletionPoints } from "../practice-config";
 import { getTokyoDate } from "../tokyo-date";
 import { lockTitleOwner } from "./unlocks";
@@ -23,7 +23,7 @@ async function lockPracticeSession(tx: Prisma.TransactionClient, user: LearningU
   await lockTitleOwner(tx, user.id);
   await tx.$queryRaw`SELECT id FROM public.practice_sessions WHERE id = ${sessionId}::uuid FOR UPDATE`;
   const session = await tx.practiceSession.findUnique({ where: { id: sessionId }, include: { exam: { select: { code: true } } } });
-  if (!session || (session.exam?.code === ALGORITHM_FINAL_EXAM_CODE) !== finalExam) {
+  if (!session || isFinalExamCode(session.exam?.code) !== finalExam) {
     throw new LearningEventError(404, "Practice session not found");
   }
   if (session.userId !== user.id) throw new LearningEventError(403, "Forbidden");
@@ -34,7 +34,7 @@ export async function savePracticeAnswer(
   tx: Prisma.TransactionClient,
   user: LearningUser,
   sessionId: string,
-  value: { questionId: string; selectedChoiceId: string },
+  value: { questionId: string; selectedChoiceId?: string; selectedChoiceIds?: string[] },
   now: Date,
   finalExam = false,
 ) {
@@ -47,18 +47,27 @@ export async function savePracticeAnswer(
   if (existing) throw new LearningEventError(409, "Question has already been answered");
   const question = await tx.question.findUnique({
     where: { id: value.questionId },
-    select: { explanation: true, choices: { orderBy: { sortOrder: "asc" }, select: { id: true, choiceLabel: true, choiceText: true, isCorrect: true } } },
+    select: { explanation: true, questionType: true, choices: { orderBy: { sortOrder: "asc" }, select: { id: true, choiceLabel: true, choiceText: true, isCorrect: true } } },
   });
   if (!question) throw new LearningEventError(404, "Question not found");
-  const choice = question.choices.find((item) => item.id === value.selectedChoiceId);
-  if (!choice) throw new LearningEventError(400, "Selected choice does not belong to the question");
-  const correct = question.choices.find((item) => item.isCorrect);
-  if (!correct) throw new LearningEventError(404, "Correct choice is not configured");
-  await tx.practiceAnswer.create({ data: { ...key, selectedChoiceId: choice.id, isCorrect: choice.isCorrect, orderNo: sessionQuestion.orderNo, answeredAt: now } });
-  await tx.practiceSession.update({ where: { id: sessionId }, data: { answeredCount: { increment: 1 }, correctCount: choice.isCorrect ? { increment: 1 } : undefined } });
+  const multiple = finalExam && question.questionType === "multiple_choice";
+  if (multiple !== (value.selectedChoiceIds !== undefined)) throw new LearningEventError(400, "選択方法が正しくありません。");
+  const selectedIds = value.selectedChoiceIds ?? (value.selectedChoiceId ? [value.selectedChoiceId] : []);
+  const selected = new Set(selectedIds);
+  if (selected.size === 0 || selected.size !== selectedIds.length || selectedIds.some((id) => !question.choices.some((choice) => choice.id === id))) {
+    throw new LearningEventError(400, "Selected choice does not belong to the question");
+  }
+  const correctChoices = question.choices.filter((choice) => choice.isCorrect).map(({ id, choiceLabel, choiceText }) => ({ id, choiceLabel, choiceText }));
+  if (!correctChoices.length) throw new LearningEventError(404, "Correct choice is not configured");
+  const isCorrect = multiple
+    ? correctChoices.length === selected.size && correctChoices.every(({ id }) => selected.has(id))
+    : correctChoices.some(({ id }) => selected.has(id));
+  const selection = { selectedChoiceId: selectedIds[0], ...(multiple ? { selectedChoiceIds: selectedIds } : {}) };
+  await tx.practiceAnswer.create({ data: { ...key, ...selection, isCorrect, orderNo: sessionQuestion.orderNo, answeredAt: now } });
+  await tx.practiceSession.update({ where: { id: sessionId }, data: { answeredCount: { increment: 1 }, correctCount: isCorrect ? { increment: 1 } : undefined } });
   if (user.isStudent && !finalExam) await recordTitleAnswer(tx, user.id, now);
-  if (user.isStudent && !finalExam && !choice.isCorrect) await recordWrongPracticeAnswer(tx, { userId: user.id, questionId: value.questionId, answeredAt: now });
-  return { selectedChoiceId: choice.id, isCorrect: choice.isCorrect, explanation: question.explanation, correctChoice: { id: correct.id, choiceLabel: correct.choiceLabel, choiceText: correct.choiceText } };
+  if (user.isStudent && !finalExam && !isCorrect) await recordWrongPracticeAnswer(tx, { userId: user.id, questionId: value.questionId, answeredAt: now });
+  return { ...selection, isCorrect, explanation: question.explanation, correctChoice: correctChoices[0], ...(multiple ? { correctChoices } : {}) };
 }
 
 export async function finishPracticeSession(tx: Prisma.TransactionClient, user: LearningUser, sessionId: string, now: Date, finalExam = false) {

@@ -1,6 +1,8 @@
 import "server-only";
 
-import { ALGORITHM_FINAL_EXAM_CODE } from "./algorithm-final-practice";
+import { Prisma } from "../../prisma/generated/client";
+
+import { FINAL_EXAM_CODES } from "./final-exam-practice";
 import { PRACTICE_CATEGORIES } from "@/lib/practice-config";
 import { prisma } from "@/lib/prisma";
 import { getTokyoMonthRange } from "@/lib/tokyo-date";
@@ -141,7 +143,7 @@ export async function getStudentProfileData(userId: string): Promise<ProfilePage
       where: {
         userId,
         status: "completed",
-        exam: { code: { not: ALGORITHM_FINAL_EXAM_CODE } },
+        exam: { code: { notIn: FINAL_EXAM_CODES } },
         completedAt: { gte: start, lt: end },
       },
       _count: { _all: true },
@@ -151,7 +153,7 @@ export async function getStudentProfileData(userId: string): Promise<ProfilePage
       where: {
         userId,
         status: "completed",
-        exam: { code: { not: ALGORITHM_FINAL_EXAM_CODE } },
+        exam: { code: { notIn: FINAL_EXAM_CODES } },
         completedAt: { gte: previousStart, lt: start },
       },
       _sum: { answeredCount: true, correctCount: true },
@@ -185,7 +187,7 @@ export async function getStudentProfileData(userId: string): Promise<ProfilePage
       INNER JOIN question_categories AS category ON category.id = question.category_id
       WHERE session.user_id = ${userId}::uuid
         AND session.status = 'completed'
-        AND exam.code <> ${ALGORITHM_FINAL_EXAM_CODE}
+        AND exam.code NOT IN (${Prisma.join(FINAL_EXAM_CODES)})
       GROUP BY category.code, category.name, category.sort_order
       ORDER BY category.sort_order
     `,
@@ -193,7 +195,7 @@ export async function getStudentProfileData(userId: string): Promise<ProfilePage
       where: {
         userId,
         status: "completed",
-        exam: { code: { not: ALGORITHM_FINAL_EXAM_CODE } },
+        exam: { code: { notIn: FINAL_EXAM_CODES } },
         completedAt: { not: null },
       },
       orderBy: { completedAt: "desc" },

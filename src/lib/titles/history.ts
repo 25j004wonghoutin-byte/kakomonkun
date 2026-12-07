@@ -1,4 +1,5 @@
 import { Prisma } from "../../../prisma/generated/client";
+import { FINAL_EXAM_CODES } from "../final-exam-practice";
 import { rankingTitleFactsFromRows } from "../mock-exams/ranking-title-facts";
 import type { TitleCategory } from "./contract";
 
@@ -39,6 +40,11 @@ export async function readTitleHistory(tx: Prisma.TransactionClient, userId: str
   const [row] = await tx.$queryRaw<HistoryRow[]>(Prisma.sql`
     /* title-history */
     WITH params AS (SELECT ${userId}::uuid AS user_id, ${mockEnabled}::boolean AS mock_enabled),
+    practice_history AS (
+      SELECT s.id, s.status, s.completed_at, s.question_count, s.answered_count, s.correct_count
+      FROM public.practice_sessions s JOIN public.exams e ON e.id = s.exam_id
+      WHERE s.user_id = (SELECT user_id FROM params) AND e.code <> ALL(${FINAL_EXAM_CODES}::text[])
+    ),
     mock_history AS (${mockQuery})
     SELECT
       (SELECT jsonb_build_object('titleTrackingStartedAt', p.title_tracking_started_at)
@@ -54,12 +60,11 @@ export async function readTitleHistory(tx: Prisma.TransactionClient, userId: str
         JOIN public.question_categories c ON c.id = q.category_id
         WHERE a.user_id = (SELECT user_id FROM params) AND a.answered_at IS NOT NULL), '[]'::jsonb) AS random,
       COALESCE((SELECT jsonb_agg(jsonb_build_object('isCorrect', a.is_correct, 'answeredAt', a.answered_at, 'categoryCode', c.code))
-        FROM public.practice_answers a JOIN public.practice_sessions s ON s.id = a.session_id
-        JOIN public.questions q ON q.id = a.question_id JOIN public.question_categories c ON c.id = q.category_id
-        WHERE s.user_id = (SELECT user_id FROM params)), '[]'::jsonb) AS "practiceAnswers",
+        FROM public.practice_answers a JOIN practice_history s ON s.id = a.session_id
+        JOIN public.questions q ON q.id = a.question_id JOIN public.question_categories c ON c.id = q.category_id), '[]'::jsonb) AS "practiceAnswers",
       COALESCE((SELECT jsonb_agg(jsonb_build_object('questionCount', s.question_count, 'answeredCount', s.answered_count,
         'correctCount', s.correct_count) ORDER BY s.completed_at ASC, s.id ASC)
-        FROM public.practice_sessions s WHERE s.user_id = (SELECT user_id FROM params) AND s.status = 'completed'), '[]'::jsonb) AS sessions,
+        FROM practice_history s WHERE s.status = 'completed'), '[]'::jsonb) AS sessions,
       COALESCE((SELECT jsonb_agg(jsonb_build_object('titleId', o.title_id, 'catalogKey', t.catalog_key))
         FROM public.user_titles o JOIN public.titles t ON t.id = o.title_id
         WHERE o.user_id = (SELECT user_id FROM params)), '[]'::jsonb) AS owned,
